@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
 
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.errors import (
@@ -29,7 +30,6 @@ from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.mentions import ThreadMention
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
 from agent_comms.messaging.response_policy import DirectPolicy, MentionedPolicy, ResponsePolicy
-from python_introspect.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.typed_table import sql_literal

@@ -15,8 +15,6 @@ from typing import (
 )
 
 from pydantic import JsonValue
-
-from agent_comms.errors import RelationViolationError
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldRepresentation,
@@ -26,6 +24,8 @@ from python_introspect.nominal.field_codec import (
     SubclassUnion,
     WireOmitDefault,
 )
+
+from agent_comms.errors import RelationViolationError
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.thread_reads import CheckoutSelectionRule
 

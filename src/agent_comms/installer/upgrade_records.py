@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self, TextIO
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import PathText
 
 from agent_comms.cli_bridges.bridge_pause import BridgeResume
 from agent_comms.cli_verbs.cli_verb import CliCommand
@@ -36,7 +37,6 @@ from agent_comms.installer.reporting import InstallOutcome, UnfinishedInstall
 from agent_comms.installer.runtime_retention import RetirementOutcome, SweptRetirement
 from agent_comms.installer.runtime_stack import Extendable
 from agent_comms.nominal.compact_text import ReportLines
-from python_introspect.nominal.field_codec import PathText
 from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 
 

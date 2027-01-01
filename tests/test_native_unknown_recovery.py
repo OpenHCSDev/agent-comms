@@ -12,6 +12,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.lifecycle_capability import Failed
 
 from agent_comms.cli_bridges.cli_protocol import CoreError, WatchLine
 from agent_comms.cli_bridges.wire_models import WireModel
@@ -25,11 +26,9 @@ from agent_comms.coordination.reason_codes import GivenReasonCode
 from agent_comms.coordination.tables.attempts import ReplayFact
 from agent_comms.coordination.tables.executions import CurrentExecutions, WireOrigin
 from agent_comms.execution.child_process import SpawnedProcess
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.cursor_publication import CursorDelivery
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_arguments import GivenBinary
 from agent_comms.execution.native_input_record import (
     FullNativeExecution,
@@ -37,12 +36,13 @@ from agent_comms.execution.native_input_record import (
     TextNativeColumn,
 )
 from agent_comms.execution.native_runtime_input import CurrentNativeCursor, NativeRuntimeInput
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.selected.participant import SelectedParticipant
 from agent_comms.execution.selected.turn import SelectedAttempt
 from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.messaging.bus import Bus
 from agent_comms.nominal.field_codec import InputId, TurnId
-from python_introspect.nominal.lifecycle_capability import Failed
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.transport.owner_connection import socket_path
@@ -337,6 +337,8 @@ def test_unknown_settlement_is_atomic_on_existing_store(tmp_path):
 
 
 from contextlib import contextmanager as _cm
+
+
 @_cm
 def _observe_native_release(store, execution_id: str):
     from agent_comms.comms import wire as _wire

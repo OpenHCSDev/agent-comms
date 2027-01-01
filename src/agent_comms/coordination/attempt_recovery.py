@@ -12,6 +12,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
+from python_introspect.nominal.field_codec import MalformedRecord
+from python_introspect.nominal.lifecycle_capability import Deferred
+
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import (
@@ -38,17 +41,18 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_input_record import FullNativeExecution, TriageNativeExecution
+from agent_comms.execution.native_input_record import (
+    FullNativeExecution,
+    NativeRuntimeTable,
+    TriageNativeExecution,
+)
 from agent_comms.execution.native_prompt_binding import expected_prompt_matches_journal
-from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.pi_vocabulary import PendingStopReason, PiStopReason
 from agent_comms.execution.private_send_stage import TriageNativeSend
 from agent_comms.execution.process_platform import ProcessIdentity
-from python_introspect.nominal.field_codec import MalformedRecord
 from agent_comms.nominal.field_codec import ScratchName, ThreadLookup
-from python_introspect.nominal.lifecycle_capability import Deferred
 from agent_comms.registry.owner_release import OwnerRelease, OwnerReleaseEvidence
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.threads import Thread

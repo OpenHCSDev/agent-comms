@@ -4,12 +4,14 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.comms import AwarenessSegment
 from agent_comms.context_segments.native_messages import TranscriptSegment
+from agent_comms.execution.context_provenance import OwnerProvenance
 from agent_comms.execution.context_store import ContextRequest, ContextSegmentVersion
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.pi_commands import Prompt
-from agent_comms.execution.context_provenance import OwnerProvenance
 from agent_comms.execution.turn_context import (
     ContextManifest,
     RecordedContextTurn,
@@ -17,7 +19,6 @@ from agent_comms.execution.turn_context import (
     TurnContext,
     UserInputSegment,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import InputId, TurnId
 from agent_comms.registry.thread_identity import TurnIdentity
 from agent_comms.transport.native_tool_mode import OwnerToolConnection

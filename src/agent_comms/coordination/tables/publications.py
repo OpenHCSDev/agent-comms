@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, fields
 from typing import Annotated, ClassVar
 
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, WireName
+
 from agent_comms.coordination.contracts import (
     MAX_IDENTIFIER_CHARS,
     MAX_PUBLICATION_PAYLOAD_BYTES,
@@ -14,14 +16,13 @@ from agent_comms.coordination.contracts import (
 )
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
-from agent_comms.coordination.schema import SequencedMessageReference, ImmutableCoordinatorRow
-from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
+from agent_comms.coordination.schema import ImmutableCoordinatorRow, SequencedMessageReference
 from agent_comms.coordination.tables.executions import ExecutionRecord
+from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.messages import Message
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, WireName
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.storage.typed_table import (
     Column,
@@ -31,6 +32,7 @@ from agent_comms.storage.typed_table import (
     RetainsChildren,
     ValidatedInserts,
 )
+
 
 @dataclass(frozen=True, slots=True)
 class PublicationIntents(RetainsChildren, ValidatedInserts, ImmutableCoordinatorRow):

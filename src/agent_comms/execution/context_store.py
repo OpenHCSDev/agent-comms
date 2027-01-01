@@ -12,6 +12,14 @@ from functools import cached_property
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    NullMember,
+    TaggedRecordMember,
+    TaggedUnion,
+)
+
 from agent_comms.errors import RelationViolationError, StoredHistoryUnreadable
 from agent_comms.execution.context_prior import (
     ContextPrior,
@@ -37,13 +45,6 @@ from agent_comms.execution.turn_context import (
     UnrecordedSegment,
 )
 from agent_comms.execution.turn_item import NativeItemId
-from python_introspect.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    NullMember,
-    TaggedRecordMember,
-    TaggedUnion,
-)
 from agent_comms.nominal.field_codec import ContextStoreId, IdentityExclude
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation

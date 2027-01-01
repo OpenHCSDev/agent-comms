@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import Any, TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
+
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import (
+    Active,
+    Complete,
+    Failed,
+    Successful,
+    Terminal,
+)
 
 from agent_comms.coordination.assignment_states import (
     AssignmentState,
@@ -15,19 +24,15 @@ from agent_comms.coordination.assignment_states import (
 )
 from agent_comms.coordination.errors import (
     BlocksFinalResponse,
-    IdentityConflict,
     CoordinationError,
+    IdentityConflict,
 )
-from agent_comms.coordination.recovery_states import DeferredRecovery, FailedRecovery, RecoveryCondition
+from agent_comms.coordination.recovery_states import (
+    DeferredRecovery,
+    FailedRecovery,
+    RecoveryCondition,
+)
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
-from python_introspect.nominal.lifecycle import LifecycleState
-from python_introspect.nominal.lifecycle_capability import (
-    Active,
-    Complete,
-    Failed,
-    Successful,
-    Terminal,
-)
 from agent_comms.storage.typed_table import (
     MutationCapability,
     RowMutation,

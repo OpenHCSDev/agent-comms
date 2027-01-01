@@ -20,6 +20,8 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
 from agent_comms.comms import Comms
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import (
@@ -31,8 +33,8 @@ from agent_comms.coordination.tables.participants import OwnerGenerations
 from agent_comms.execution.native_input_record import (
     FullNativeExecution,
     NativeInputIdentity,
+    NativeRuntimeTable,
 )
-from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import (
     NativeRuntimeInput,
     SelectedToolSlot,
@@ -48,15 +50,14 @@ from agent_comms.messaging.envelope_claim_transitions import (
     ExistingFileClaim,
     WakeClaim,
 )
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import InputId, SlotId, ToolCallId
 from agent_comms.team.pi_rule_gate import PiRuleGate
+from agent_comms.transport.native_owner_request import AuthenticatedOwnerRequest
 from agent_comms.transport.native_tool_call import (
     NativeToolCall,
     SelectedToolBusy,
 )
 from agent_comms.transport.native_tool_mode import NativeToolMode
-from agent_comms.transport.native_owner_request import AuthenticatedOwnerRequest
 from agent_comms.transport.native_tool_transport import (
     GatedToolTransport,
     NativeToolRound,

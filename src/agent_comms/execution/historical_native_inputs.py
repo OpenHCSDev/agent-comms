@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import WireName
 
 from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.cohort_schema import CohortTable
@@ -27,17 +28,16 @@ from agent_comms.execution.native_input_record import (
     NativeInputExecution,
     NativeInputRecord,
     NativeInputReference,
+    NativeRuntimeTable,
     TriageNativeExecution,
 )
 from agent_comms.execution.native_prompt_binding import expected_prompt_matches_journal
-from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.native_session_files import NativeSessionFiles
-from agent_comms.execution.selected.triage import SelectedTriage
 from agent_comms.execution.native_transcript import NativeTranscript
+from agent_comms.execution.selected.triage import SelectedTriage
 from agent_comms.messaging.envelope_claim_transitions import SourceMessage
 from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import WireName
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     InputId,

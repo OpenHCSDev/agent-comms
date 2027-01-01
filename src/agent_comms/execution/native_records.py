@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Never
 
+from python_introspect.nominal.field_codec import MalformedRecord
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_entries import (
     NativeEntry,
@@ -12,7 +14,6 @@ from agent_comms.execution.native_entries import (
 from agent_comms.execution.transcript_record_base import TranscriptRecord
 from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.execution.turn_item import FreshNativeId
-from python_introspect.nominal.field_codec import MalformedRecord
 
 
 @dataclass(frozen=True)

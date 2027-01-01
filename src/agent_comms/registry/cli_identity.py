@@ -5,8 +5,9 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 
-from agent_comms.installer.harness_install import Harness
 from python_introspect.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
+
+from agent_comms.installer.harness_install import Harness
 
 
 class CliIdentity(SubclassUnion, affix="CliIdentity"):

@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_support.cli_runtime import build_parser
 from agent_comms.messaging.page_traversal import (
@@ -12,7 +13,6 @@ from agent_comms.messaging.page_traversal import (
     OlderTraversal,
     PageCursor,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 
 
 @pytest.mark.parametrize('cursor,wire,source', [

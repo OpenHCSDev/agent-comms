@@ -6,37 +6,35 @@ from typing import get_type_hints
 
 importlib.import_module(sys.argv[1])
 
-from agent_comms.execution.runtime_observations import AgentEventConsumer
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.planning.goals import GoalUnavailable
-from agent_comms.registry.threads import Thread
-
-from agent_comms.execution import agent_events
 from agent_comms.context_segments.wake_values import WakeGoalContext
-from agent_comms.execution.controller import SessionUpdateSink
-from agent_comms.execution.acp_extension import LiveQueueScope, PromptRequest, QueueScope
-from agent_comms.execution.input_drain import DrainedSession, InputDrain, OwnerSession
-from agent_comms.execution.session_lifecycle import SessionLifecycle
+from agent_comms.execution import agent_events
 from agent_comms.execution.acp import SdkSessionConnection
-from agent_comms.execution.session_owner_reads import OwnedSessionLifetime, SessionTaskOwner
-from agent_comms.execution.turn_runner import TurnRunner
+from agent_comms.execution.acp_extension import LiveQueueScope, PromptRequest, QueueScope
+from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.following_input_contracts import (
     FollowingInputRetirement,
     FollowingPromptBoundary,
     FollowingTurnSource,
 )
 from agent_comms.execution.following_inputs import OwnerFollowingInputs
+from agent_comms.execution.input_drain import DrainedSession, InputDrain, OwnerSession
 from agent_comms.execution.native_execution import NativeExecution
 from agent_comms.execution.private_send_claim import PrivateSendClaim
-from agent_comms.execution.tracked_turn import TrackedTurnSession
 from agent_comms.execution.queue_publication import QueuePublication
-from agent_comms.planning.goal_waits import GoalWait
-from agent_comms.planning.goal_records import GoalRecords
-from agent_comms.transport.tools.goals import CommsGoalTool
+from agent_comms.execution.runtime_observations import AgentEventConsumer
+from agent_comms.execution.session_lifecycle import SessionLifecycle
+from agent_comms.execution.session_owner_reads import OwnedSessionLifetime, SessionTaskOwner
+from agent_comms.execution.tracked_turn import TrackedTurnSession
+from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.planning.goal_management import Goals
-from agent_comms.planning.goal_presentation import GoalSnapshot
-from agent_comms.planning.goal_presentation import RunnableExecution
-from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.planning.goal_presentation import GoalSnapshot, RunnableExecution
+from agent_comms.planning.goal_records import GoalRecords
+from agent_comms.planning.goal_waits import GoalWait
+from agent_comms.planning.goals import GoalUnavailable
+from agent_comms.registry.threads import Thread
+from agent_comms.transport.tools.goals import CommsGoalTool
 
 assert get_type_hints(GoalUnavailable.heading)["execution"]
 assert get_type_hints(RunnableExecution.apply_toggle)["change"]

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-
-from python_introspect.nominal.async_types import UnitTask
 from dataclasses import dataclass
 
 from aiohttp import web
+from python_introspect.nominal.async_types import UnitTask
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)

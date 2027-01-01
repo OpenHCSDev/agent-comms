@@ -12,6 +12,8 @@ from functools import cached_property, partial
 from pathlib import Path
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import FieldCodec, WireForm
+
 from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
 from agent_comms.cli_verbs.poll import PollTarget
 from agent_comms.coordination.errors import DeferredRead, StaleRevision
@@ -76,7 +78,6 @@ from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
 from agent_comms.messaging.revision_views import ActivityView
 from agent_comms.messaging.sending import Messaging
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from python_introspect.nominal.field_codec import FieldCodec, WireForm
 from agent_comms.planning.goal_management import Goals
 from agent_comms.presentation import (
     BusPresentation,

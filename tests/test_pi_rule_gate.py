@@ -3,34 +3,33 @@ in full and written the audit, through the same deal the Claude Code hooks judge
 
 from __future__ import annotations
 
-from agent_comms.execution.pi_counts import ReportedCount
-
 import json
 import re
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.execution import agent_events as events
 from agent_comms.cli_bridges.hook_read_gate import ReadInput
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.fresh_private_session import create_fresh_private_session
+from agent_comms.execution.pi_counts import ReportedCount
 from agent_comms.execution.selected.tool_broker import (
     SelectedToolRequest,
     SelectedWriteArguments,
 )
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.channel_targets import CommandTarget
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.rule_probes import Probe
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import NativeThread
 from agent_comms.task_attachments.owner_notices import MeantNotice, RestartNotice
+from agent_comms.team.deal_delivery import EmptyDealDelivery
 from agent_comms.team.package import TeamPackage
 from agent_comms.team.pi_rule_gate import PiRedeal, RulesUnread
-from agent_comms.team.deal_delivery import EmptyDealDelivery
 from agent_comms.team.rule_deal import (
     CompactionDealMode,
     FullDealMode,

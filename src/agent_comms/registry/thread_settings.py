@@ -4,12 +4,12 @@ from enum import StrEnum
 from typing import Annotated
 
 from python_introspect import FieldLabel
-
-from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier, ThinkingLevelField
-from agent_comms.installer.cli_model_settings import ServiceTierPreference
 from python_introspect.nominal.configuration_record import ConfigurationRecord
 from python_introspect.nominal.field_codec import Catalog, Description, RegistrationPolicy
 from python_introspect.nominal.registration_inheritance import InheritApplied, InheritPrevious
+
+from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier, ThinkingLevelField
+from agent_comms.installer.cli_model_settings import ServiceTierPreference
 from agent_comms.registry.agent_settings_wire import (
     ContextEditSetting,
     ModelSetting,

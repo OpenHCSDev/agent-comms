@@ -16,15 +16,6 @@ class AcpErrorLike(Protocol):
     code: int
     data: object
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
-
-from agent_comms.coordination.errors import Refused
-from agent_comms.execution.controller import SessionUpdateSink
-from agent_comms.execution.failure_source import FailureSource, UnrecordedFailureSource
-from agent_comms.execution.input_attempt import InputAttempt
-from agent_comms.execution.pi_wire import PiDiagnostic
-from agent_comms.execution.session_updates import AgentCommsUpdate
-from agent_comms.execution.text_route_update import TextRouteUpdate
-from agent_comms.execution.turn_failure import TurnFailure
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     JsonShapeFamily,
@@ -35,6 +26,16 @@ from python_introspect.nominal.field_codec import (
     WireName,
     WireOmitDefault,
 )
+
+from agent_comms.coordination.errors import Refused
+from agent_comms.execution.controller import SessionUpdateSink
+from agent_comms.execution.failure_source import FailureSource, UnrecordedFailureSource
+from agent_comms.execution.input_attempt import InputAttempt
+from agent_comms.execution.pi_wire import PiDiagnostic
+from agent_comms.execution.session_updates import AgentCommsUpdate
+from agent_comms.execution.text_route_update import TextRouteUpdate
+from agent_comms.execution.turn_failure import TurnFailure
+
 
 class DeliveryFailure(DeclaredFamily, affix="Failure"):
     def present(self, receiver, body: str) -> None:

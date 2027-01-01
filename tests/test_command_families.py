@@ -6,6 +6,7 @@ import json
 
 import pytest
 from acp.schema import PromptRequest, TextContentBlock
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_support.cli_runtime import CliInvocation, build_parser
 from agent_comms.comms import wire
@@ -22,7 +23,6 @@ from agent_comms.messaging.history_result import (
     EverythingHistoryPageResult,
 )
 from agent_comms.messaging.messages import InfoKind
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo

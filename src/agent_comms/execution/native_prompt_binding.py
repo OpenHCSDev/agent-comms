@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
 from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.execution.image_input import ImageInput
@@ -22,7 +23,7 @@ from agent_comms.execution.native_entries import (
 from agent_comms.execution.native_pi import read_tracked_input_commitment
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.turn_inbox import StreamingInputPolicy
-from python_introspect.nominal.field_codec import FieldCodec
+
 
 def encode_request(
     text: str, *, streaming_behavior: type[StreamingInputPolicy] | None = None,

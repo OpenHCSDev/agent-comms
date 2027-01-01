@@ -57,6 +57,7 @@ from python_introspect.nominal.field_codec import (
     WireOmitDefault,
     projected,
 )
+
 from agent_comms.nominal.field_codec import ActivityExclude, ToolCallId
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
 from agent_comms.transport import tool_declaration

@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import MalformedRecord
 
 from agent_comms.messaging.messages import ClaimMessage, InfoKind, Message
-from python_introspect.nominal.field_codec import MalformedRecord
 
 
 def historical_row():

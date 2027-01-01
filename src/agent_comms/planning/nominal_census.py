@@ -30,7 +30,7 @@ class NominalCensus(Census):
         return any(GodFunction.from_node(function, parsed))
 
     def absence_probes(self, node: ast.AST) -> int:
-        return ForeignAbsenceProbe.occurrences(node)
+        return int(ForeignAbsenceProbe.occurrences(node))
 
     def audit_package(self) -> Path:
         return Path(audit.__path__[0])

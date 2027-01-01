@@ -1,17 +1,18 @@
 """Exercise explicit existing-key transport capture without a provider connection."""
 import asyncio
-from dataclasses import replace
 import json
-from pathlib import Path
 import shlex
 import subprocess
 import sys
+from dataclasses import replace
+from pathlib import Path
 from uuid import uuid4
 
+from agent_comms.transport.tool_denial import StorageDenied
 from colab_cli.state import SessionState, StateStore
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.transport.served_tools.colab_transport import ColabTransport
-from agent_comms.transport.tool_denial import StorageDenied
 
 root = Path(__file__).resolve().parent / 'colab-identity-application' / uuid4().hex
 root.mkdir(parents=True)
@@ -46,6 +47,7 @@ wire = FieldCodec.encode(binding)
 (root / 'binding.json').write_text(json.dumps(wire))
 assert FieldCodec.decode(ColabTransport, wire) == binding
 from agent_comms.projects.remote_transport import ColabTransport as WireColabTransport
+
 assert type(FieldCodec.decode(WireColabTransport, wire)) is ColabTransport
 print('NATIVE_SERVED_WIRE_DECODE accepted', flush=True)
 assert key.read_text() not in json.dumps(wire)

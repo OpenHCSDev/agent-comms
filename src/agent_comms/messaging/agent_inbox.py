@@ -15,6 +15,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
+from python_introspect.nominal.field_codec import (
+    NullMember,
+    RecordMember,
+    SingleFieldValue,
+    SubclassUnion,
+)
+
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
@@ -32,15 +39,10 @@ from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
 from agent_comms.messaging.read_basis import ReadCursor
 from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
 from agent_comms.messaging.watched import Watched
-from python_introspect.nominal.field_codec import (
-    NullMember,
-    RecordMember,
-    SingleFieldValue,
-    SubclassUnion,
-)
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.storage.file_observation import FileObservation, FileRevision
+
 
 @dataclass(frozen=True, slots=True)
 class TakenInputCursor(ReadCursor):

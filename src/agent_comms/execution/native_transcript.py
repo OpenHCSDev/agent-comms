@@ -17,16 +17,18 @@ from math import inf
 from pathlib import Path
 from sqlite3 import Connection
 
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
 from agent_comms.coordination.errors import TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import ServedRuntimeLocation
 from agent_comms.execution.native_entries import (
-    _EndSourceImport,
     MessageEntry,
     NativeEntry,
     RootEntry,
     SessionEntry,
+    _EndSourceImport,
 )
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import (
@@ -39,16 +41,16 @@ from agent_comms.execution.native_record_file import (
     record_end,
     reverse_records,
 )
+from agent_comms.execution.native_records import NativeRecord, NoNativeInput
+from agent_comms.execution.native_runtime_input import NativeRuntimeInput
+from agent_comms.execution.native_session_files import NativeSessionFiles
+from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.session_cut import (
     MissingSessionCut,
     PresentSessionCut,
     ReadsPublicationRevision,
     SessionCut,
 )
-from agent_comms.execution.native_records import NativeRecord, NoNativeInput
-from agent_comms.execution.native_runtime_input import NativeRuntimeInput
-from agent_comms.execution.native_session_files import NativeSessionFiles
-from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.transcript_record_base import PublishedReplyRevision
 from agent_comms.execution.transcript_routes import _SessionRoutes
 from agent_comms.execution.transcript_sources import (
@@ -58,7 +60,6 @@ from agent_comms.execution.transcript_sources import (
     TranscriptSource,
 )
 from agent_comms.execution.turn_item import FreshNativeId, NativeItemId, NativeTurnId
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import InputId
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation

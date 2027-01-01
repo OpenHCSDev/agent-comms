@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 from acp.schema import TextContentBlock
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Unresolved
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp_extension import (
@@ -18,17 +20,17 @@ from agent_comms.execution.acp_extension import (
     decode_request,
     encode_request,
 )
+from agent_comms.execution.context_provenance import WireProvenance
 from agent_comms.execution.controller import NO_CONTROLLER, Controller
 from agent_comms.execution.input_attempt import ReservedInput
-from agent_comms.execution.questions import Answer, CancelledAnswer
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.input_origin import (
     HumanInputOrigin,
     UnattributedInputOrigin,
     WireInputOrigin,
 )
+from agent_comms.execution.questions import Answer, CancelledAnswer
 from agent_comms.execution.queued_input import QueuedInput
-from agent_comms.execution.context_provenance import WireProvenance
 from agent_comms.execution.turn_context import UserFollowupSegment
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_reference import MessageReference
@@ -40,7 +42,6 @@ from agent_comms.messaging.retained_task_facts import (
     RetainedTaskFacts,
     retained_fact,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
     GoalId,
@@ -48,7 +49,6 @@ from agent_comms.nominal.field_codec import (
     MessageId,
     TurnId,
 )
-from python_introspect.nominal.lifecycle_capability import Unresolved
 from agent_comms.planning.goal_states import (
     ActiveGoal,
     CompletedGoal,

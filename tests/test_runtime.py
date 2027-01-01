@@ -1,10 +1,10 @@
 """Single-owner attachment and idle wakeup through real processes and sockets."""
-from asked_person_fixture import empty_owner_ready, sample_live_cursor_scope
 import asyncio
 import json
 import os
 from contextlib import ExitStack
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from acp.schema import (
@@ -13,6 +13,7 @@ from acp.schema import (
     SessionConfigSelectOption,
     SessionInfoUpdate,
 )
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
@@ -25,7 +26,6 @@ from agent_comms.execution.acp_extension import (
     decode_updates,
 )
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_arguments import GivenBinary
@@ -36,20 +36,18 @@ from agent_comms.execution.owner_protocol import (
     OwnerResult,
     OwnerUpdate,
 )
-from types import SimpleNamespace
-from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime import RuntimeProxy, present_session
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AcpSessionId, RootId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ClaimedIdentity, RecordedThreadIncarnation
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.private_path import PrivateSocketRole
-from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.attachment_scope import LiveCursorScope
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import (
     CapturedOwner,
     OwnerIdentityChangedError,
@@ -59,10 +57,11 @@ from agent_comms.transport.owner_connection import (
 )
 from agent_comms.transport.runtime_request import RuntimeRequest
 from agent_comms.transport.runtime_requests import QueueActionRuntimeRequest
+from agent_comms.transport.served_tools.ui_reads import ServedInputDeliveryRead
 from agent_comms.transport.serving.served_requests import QueueActionReply
 from agent_comms.transport.tool_caller import ToolCaller
-from agent_comms.transport.served_tools.ui_reads import ServedInputDeliveryRead
 from agent_comms.transport.tools.reads import InputDeliveryRead
+from asked_person_fixture import empty_owner_ready, sample_live_cursor_scope
 from delivery_owner_fixture import canonical_agent
 from owner_socket_fixture import declare_owner, silent_socket
 from stored_inputs import stored_inputs

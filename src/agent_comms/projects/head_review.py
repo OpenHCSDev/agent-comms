@@ -14,8 +14,6 @@ from time import monotonic, sleep
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.installer.build_identity import RepositoryCommit
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     GitCommitText,
@@ -23,13 +21,15 @@ from python_introspect.nominal.field_codec import (
     RecordProblems,
     boundary_decoder,
 )
+from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.installer.build_identity import RepositoryCommit
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms_hooks import ToolRefusedError
-from python_introspect.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.planning.goal_management import Goals

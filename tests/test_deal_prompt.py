@@ -7,15 +7,16 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.cli_bridges import claude_launch
 from agent_comms.installer.deal_prompt import DealPrompt
 from agent_comms.installer.native_package import OWNER_INSTRUCTIONS
-from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.team.deal_delivery import EmptyDealDelivery, SystemPromptDelivery
 from agent_comms.team.prompt_reads import (
     DealtRead,
     PromptReads,
 )
-from agent_comms.team.deal_delivery import EmptyDealDelivery, SystemPromptDelivery
 from agent_comms.team.rule_deal import (
     DealtRuleGate,
     OffDealMode,

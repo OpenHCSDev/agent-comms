@@ -4,6 +4,7 @@ import json
 
 import pytest
 from acp import RequestError
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.acp_extension import decode_updates
 from agent_comms.execution.acp_failure import (
@@ -14,6 +15,7 @@ from agent_comms.execution.acp_failure import (
     RequestFailedUpdate,
     RequestFailure,
 )
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.execution.input_attempt import InputAttempt, NotSentInput, StartedInput
 from agent_comms.execution.pi_events import NativeRetryEnd
 from agent_comms.execution.pi_wire import PiDiagnostic
@@ -23,8 +25,6 @@ from agent_comms.execution.turn_failure import (
     ProviderRetryExhausted,
     ProviderTransportFailed,
 )
-from agent_comms.execution.backend import TurnOutput
-from python_introspect.nominal.field_codec import FieldCodec
 
 
 @pytest.mark.parametrize("wrap", [

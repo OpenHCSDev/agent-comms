@@ -8,12 +8,6 @@ import pytest
 from nominal_refactor_advisor.audit.findings import GodFunction
 
 import fixture_git
-from agent_comms.planning.phase_evidence_ast import (
-    ClassChecks,
-    QualifiedName,
-    UnreadableEvidenceError,
-)
-from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.phase_evidence import (
     AllEvidence,
@@ -32,6 +26,11 @@ from agent_comms.planning.phase_evidence import (
     PatternAbsent,
     PatternPresent,
     RestatedMembersAbsent,
+)
+from agent_comms.planning.phase_evidence_ast import (
+    ClassChecks,
+    QualifiedName,
+    UnreadableEvidenceError,
 )
 from agent_comms.planning.phase_evidence_declarations import (
     MainTree,
@@ -53,6 +52,7 @@ from agent_comms.planning.plan_phases import (
     UnflattenModulesPhase,
 )
 from agent_comms.planning.plan_reading import PlanReading
+from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches

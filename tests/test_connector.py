@@ -1,5 +1,6 @@
-from conftest import copy_committed_tree
 from agent_comms.transport.tool_invocation import invoke_tool
+from conftest import copy_committed_tree
+
 """The claude.ai connector: OAuth in front of an MCP transport over the ToolRequest family."""
 
 
@@ -26,16 +27,17 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from aiohttp import BasicAuth, ClientSession, CookieJar, web
 from aiohttp.test_utils import TestClient, TestServer
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, RecordProblems
 from yarl import URL
 
 from agent_comms.comms import Comms, wire
-from agent_comms.execution.native_transcript import NativeTranscript
-from agent_comms.execution.transcript_sources import EarlierThan
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import TranscriptChanged
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.execution.launch_root import LaunchRoot
+from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.execution.transcript_sources import EarlierThan
 from agent_comms.execution.watch_passes import WatchPass
 from agent_comms.host_services.connector import ConnectorService
 from agent_comms.installer.backup import StoreBackup
@@ -46,7 +48,6 @@ from agent_comms.messaging.bus_read import UiRead
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.messaging.exporting import EverythingScope, FullLimit, JsonlFormat
 from agent_comms.messaging.published_message import MessagePublished
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, RecordProblems
 from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import FailedGitCommand
@@ -69,8 +70,8 @@ from agent_comms.transport.connector import (
     ConnectorVerb,
     GrantUiVerb,
     RevokeVerb,
-    ToolMenu,
     ServeVerb,
+    ToolMenu,
 )
 from agent_comms.transport.connector_caller import (
     CALLER,
@@ -88,12 +89,12 @@ from agent_comms.transport.connector_oauth import (
     RegisteredClientCredential,
 )
 from agent_comms.transport.connector_profile import (
-    BearerSecret,
-    GrantIssue,
-    HttpsMcpEndpoint,
     MCP_PATH,
     OBSERVE_PATH,
     SHORT_MCP_PATH,
+    BearerSecret,
+    GrantIssue,
+    HttpsMcpEndpoint,
     RecordedIssue,
     UiConnectionProfile,
     UiCredential,
@@ -101,14 +102,12 @@ from agent_comms.transport.connector_profile import (
     UnrecordedIssue,
 )
 from agent_comms.transport.connector_server import (
-    BoundedRoute,
-    LongLivedRoute,
-    RunningRequest,
-)
-from agent_comms.transport.connector_server import (
     ApprovalAudience,
     ApprovalLink,
+    BoundedRoute,
     Connector,
+    LongLivedRoute,
+    RunningRequest,
 )
 from agent_comms.transport.connector_store import (
     CODE_SECONDS,
@@ -134,6 +133,7 @@ from agent_comms.transport.held_ui_profiles import (
 )
 
 CALLBACK = OAuthRedirectUri(URL("https://claude.ai/api/mcp/auth_callback"))
+from agent_comms.errors import RelationViolationError, UnexposedToolError
 from agent_comms.transport.mcp import (
     NoProgress,
     ProgressToken,
@@ -149,32 +149,33 @@ from agent_comms.transport.mcp_wire import (
     ToolsCallResult,
 )
 from agent_comms.transport.progress import CancellableWireExport, WireExportObserver
+from agent_comms.transport.remote_core import RemoteCoreAccess
 from agent_comms.transport.request import ToolCall, ToolRequest
-from agent_comms.transport.tool_result import ToolResult
-from agent_comms.transport.tools.ui_grant import CommsRenewUiGrantTool
+from agent_comms.transport.served_tools.served import (
+    ServedCommsPinChannelTool as CommsPinChannelTool,
+)
+from agent_comms.transport.served_tools.served import (
+    ServedCommsUserSendTool,
+)
 from agent_comms.transport.tool_caller import HumanCaller, NoThreadCaller, ThreadCaller
 from agent_comms.transport.tool_request import ReadTool, ScreensArea
+from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.channels import CommsChannelsTool
 from agent_comms.transport.tools.commands import ChannelListing
 from agent_comms.transport.tools.inbox import CommsInboxTool
 from agent_comms.transport.tools.reads import TranscriptPageRead
 from agent_comms.transport.tools.send import CommsSendTool
-from agent_comms.transport.served_tools.served import (
-    ServedCommsPinChannelTool as CommsPinChannelTool,
-    ServedCommsUserSendTool,
-)
-from agent_comms.errors import RelationViolationError, UnexposedToolError
-from agent_comms.transport.remote_core import RemoteCoreAccess
 from agent_comms.transport.tools.sidebar import (
     CommsConversationPageTool,
-    CommsMessageFilesTool,
-    CommsMessageFileTool,
     CommsConversationRevisionTool,
     CommsExportWireTool,
     CommsLatestSequenceTool,
+    CommsMessageFilesTool,
+    CommsMessageFileTool,
     CommsUserSendTool,
     ServedRoot,
 )
+from agent_comms.transport.tools.ui_grant import CommsRenewUiGrantTool
 from agent_comms_hooks import ToolRefusedError
 from bus_record_fixture import prepare_native_comms
 from conftest import transcript_records
@@ -2125,10 +2126,10 @@ def test_a_profile_offered_over_the_tailnet_lasts_the_week(store, comms):
     (2026-11-30, every phone request answered 401)."""
     import time
 
+    from agent_comms.registry.registry_store import RegistryStore
     from agent_comms.transport.connector import OfferUiVerb
     from agent_comms.transport.connector_profile import HttpsMcpEndpoint
     from agent_comms.transport.connector_store import UiReadAccess
-    from agent_comms.registry.registry_store import RegistryStore
 
     prepare_native_comms(comms)
     offer = OfferUiVerb.parse(["offer-ui", "--access", "ui_access"])

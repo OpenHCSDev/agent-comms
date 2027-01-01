@@ -14,6 +14,7 @@ request = RuntimeRequest.member_named(ProjectRuntimeRequest.declared_name)
 assert request is ServedProjectRuntimeRequest
 
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
 

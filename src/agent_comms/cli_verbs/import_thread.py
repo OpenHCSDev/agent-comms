@@ -4,12 +4,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument, PathText
+
 from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.cli_support.command_mixins import ImportingCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.installer.harness_install import Harness
-from python_introspect.nominal.field_codec import Argument, PathText
 from agent_comms.registry.thread_text import AnySession, ExpectedSession
 
 

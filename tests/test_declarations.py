@@ -7,20 +7,20 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.process_identity import NoProcess
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage, UnmeasuredContext
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
 from agent_comms.execution.native_input_owner import RegistryOwner
+from agent_comms.execution.pi_counts import PiCount
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_info import AgentRuntimeInfo, RuntimeInfoStore
 from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.messages import HandoffKind, InfoKind, Message
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId, TurnId
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout

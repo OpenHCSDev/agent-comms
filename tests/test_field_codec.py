@@ -1,5 +1,3 @@
-from agent_comms.messaging.channels import JoinedMembership, LeftMembership
-
 import importlib
 import json
 from dataclasses import dataclass, field
@@ -9,24 +7,12 @@ from typing import Annotated, ClassVar, Self
 import pytest
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import BaseModel, JsonValue
-from typing_extensions import TypeForm
-
-import agent_comms
-from agent_comms.execution.turn_item import NativeItemId
-from agent_comms.messaging.bus_source_page import CoveragePage, SourcePage
-from agent_comms.messaging.messages import (
-    ConversationRole,
-    InfoKind,
-    MembershipConversationRole,
-    MembershipNoticeRole,
-    Message,
-    MessageRole,
-    NoticeRole,
-)
 from python_introspect.nominal.field_codec import (
     AcceptsNull,
     DeclaredFieldPlan,
     DeclaredWireType,
+    DefaultNonNull,
+    ExternalJsonShape,
     FieldCodec,
     FieldPlan,
     FieldRepresentation,
@@ -35,9 +21,7 @@ from python_introspect.nominal.field_codec import (
     HexDigits,
     Id128,
     Id128Text,
-    ExternalJsonShape,
     InlineFieldPlan,
-    _member_decoders,
     JsonShapeFamily,
     JsonShapeMember,
     MalformedRecord,
@@ -57,11 +41,27 @@ from python_introspect.nominal.field_codec import (
     WireExclude,
     WireInline,
     WireName,
-    DefaultNonNull,
     WireTransient,
     WireValue,
+    _member_decoders,
     compile_decoder,
     projected,
+)
+from python_introspect.nominal.text_digest import TextDigest
+from typing_extensions import TypeForm
+
+import agent_comms
+from agent_comms.execution.turn_item import NativeItemId
+from agent_comms.messaging.bus_source_page import CoveragePage, SourcePage
+from agent_comms.messaging.channels import JoinedMembership, LeftMembership
+from agent_comms.messaging.messages import (
+    ConversationRole,
+    InfoKind,
+    MembershipConversationRole,
+    MembershipNoticeRole,
+    Message,
+    MessageRole,
+    NoticeRole,
 )
 from agent_comms.nominal.field_codec import (
     InputId,
@@ -75,7 +75,6 @@ from agent_comms.nominal.field_codec import (
     ToolCallId,
     TurnId,
 )
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_privacy import PrivateRegistry
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.typed_table import Column, TextStorage, TypedTable

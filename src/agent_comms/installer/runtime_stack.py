@@ -5,10 +5,10 @@ interpreter, so nothing here may import Core's bus composition (agent_comms.comm
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
-import json
 from abc import (
     ABC,
     abstractmethod,
@@ -19,10 +19,12 @@ from pathlib import Path
 from secrets import token_hex
 
 from packaging.utils import canonicalize_name
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestartEnvironment
 from agent_comms.execution.test_lease import LeaseStart, TestLease
+from agent_comms.installer import native_input_check
 from agent_comms.installer.build_artifact import BuildArtifact
 from agent_comms.installer.building_runtime import BuildingRuntime
 from agent_comms.installer.commands import InstallCommands
@@ -34,7 +36,6 @@ from agent_comms.installer.interpreter_operation import (
     RuntimeProbe,
     TargetProgram,
 )
-from agent_comms.installer import native_input_check
 from agent_comms.installer.native_package import NativePackageStore, pinned_package_for
 from agent_comms.installer.probes.imports import ClientImportsProbe
 from agent_comms.installer.probes.native import PrepareNativeProbe, PrepareProducerDigestsProbe
@@ -57,7 +58,6 @@ from agent_comms.installer.target_tree import STEPS
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
-from python_introspect.nominal.text_digest import TextDigest
 
 HOME = Path.home()
 

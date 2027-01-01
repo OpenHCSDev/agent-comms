@@ -5,14 +5,14 @@ from hashlib import sha256
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Active
 
 from agent_comms.comms import wire
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId, TurnId
-from python_introspect.nominal.lifecycle_capability import Active
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     BlockedGoalAction,

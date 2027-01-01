@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from python_introspect.nominal.field_codec import GitCommitText
+
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import UnavailableCommitError
 from agent_comms.projects.repo import Repo

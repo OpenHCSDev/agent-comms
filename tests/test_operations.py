@@ -8,27 +8,26 @@ from pathlib import Path
 
 import pytest
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
+from agent_comms.cli_verbs.poll import CallingThreadTarget, NamedThreadTarget
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.pi_native_backend import PiSessionFile
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
-from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_entries import CompactionEntry, ModelChangeEntry
+from agent_comms.execution.pi_counts import PiCount
+from agent_comms.execution.pi_native_backend import PiSessionFile
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.cli_verbs.poll import CallingThreadTarget, NamedThreadTarget
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, ThreadTarget
 from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import QuestionKind
 from agent_comms.messaging.read_basis import NamedViewer
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.registry.thread_views import CountedInbox, CountedRead, UncountedRead
 from agent_comms.projects.checkouts import (
     Checkout,
     LaunchCheckout,
@@ -46,6 +45,7 @@ from agent_comms.registry.thread_text import (
     ForkedParent,
     GivenThreadText,
 )
+from agent_comms.registry.thread_views import CountedInbox, CountedRead, UncountedRead
 from agent_comms.registry.threads import ChosenModel, NativeThread, NextTurnConfiguration
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.transcript.transcript_events import (

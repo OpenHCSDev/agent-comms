@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_verbs.tools import ToolsCliCommand
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
@@ -11,7 +12,6 @@ from agent_comms.messaging.agent_inbox import TakenInputAfter
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.message_notification import MessageNotification
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.presentation import SentMessageSummary
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_catalog import ThreadCatalog

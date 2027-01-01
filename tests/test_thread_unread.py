@@ -5,10 +5,10 @@ from concurrent.futures import Future
 from multiprocessing import get_context
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.execution.session_file import RegistrySessionLocation
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.reply_preparation import (
     CappedCount,

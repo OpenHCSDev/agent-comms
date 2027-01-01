@@ -14,8 +14,6 @@ from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import JsonValue
-
-from agent_comms.cli_bridges.cli_protocol import CoreError
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     RecordMember,
@@ -23,6 +21,8 @@ from python_introspect.nominal.field_codec import (
     WireOmitDefault,
     boundary_decoder,
 )
+
+from agent_comms.cli_bridges.cli_protocol import CoreError
 from agent_comms.transport.progress import WireExportObserver, WireExportProgress
 from agent_comms.transport.request import ToolCall, ToolRequest
 

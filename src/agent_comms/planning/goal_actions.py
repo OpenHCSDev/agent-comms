@@ -1,25 +1,25 @@
 """Goal commands own behavior; one parent owns CAS, publication and actor checks."""
 
 
+import os
 from abc import abstractmethod
 from dataclasses import dataclass, field, replace
-import os
 from typing import Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal import field_codec
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.reported_turn import ReportedTurnState
-from python_introspect.nominal import field_codec
 from agent_comms.nominal.field_codec import GoalId, MessageId, RetryDecisionId
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.command import Command
-from agent_comms.planning.goal_records import GoalRecords, RecordedGoalInputReview
 from agent_comms.planning.goal_control import GoalControlSource
 from agent_comms.planning.goal_mentions import bind_goal_mentions
 from agent_comms.planning.goal_mutation import GoalMutation
+from agent_comms.planning.goal_records import GoalRecords, RecordedGoalInputReview
 from agent_comms.planning.goal_scope import AllGoals, OneGoal
 from agent_comms.planning.goal_states import (
     ActiveGoal,

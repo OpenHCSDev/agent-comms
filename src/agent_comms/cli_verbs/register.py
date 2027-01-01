@@ -4,12 +4,13 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument, Normalize
+
 from agent_comms.cli_verbs.cli_commands import NamedTargetCliCommand, _tags
 from agent_comms.cli_verbs.cli_result import CliResult, RegisteredResult
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
-from python_introspect.nominal.field_codec import Argument, Normalize
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_text import NoParent, NoThreadText, ThreadParent, ThreadText
 from agent_comms.registry.threads import ExternalThread, Thread

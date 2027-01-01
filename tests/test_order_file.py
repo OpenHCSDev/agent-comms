@@ -1,4 +1,5 @@
 from agent_comms.comms import wire
+
 """The override scan and the order file at the real order CLI boundary."""
 
 import json
@@ -9,8 +10,8 @@ from pathlib import Path
 from typing import get_type_hints
 
 import pytest
-
 from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
 from agent_comms.planning.order_checks import OrderCheck
 from agent_comms.planning.orders import VerdictAudience
 from agent_comms.projects.repo import Repo
@@ -28,9 +29,9 @@ from agent_comms.team.order import (
     SessionEndVerb,
     main,
 )
-from agent_comms.team.team_verb import OrderActionResult, ReadOrderAction
 from agent_comms.team.request import RequestAddVerb
 from agent_comms.team.standing import InstallDue
+from agent_comms.team.team_verb import OrderActionResult, ReadOrderAction
 from agent_comms.transport.tool_caller import ForkCaller
 from test_todos import order, thread
 

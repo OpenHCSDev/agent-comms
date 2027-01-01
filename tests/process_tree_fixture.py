@@ -6,8 +6,9 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from agent_comms.execution.process_platform import ProcessIdentity
 from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.execution.process_platform import ProcessIdentity
 
 TREE = """import subprocess,sys,os,time,json
 from pathlib import Path

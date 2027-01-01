@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_support.checkout_grant import (
     CheckoutGrant,
     GoalCheckoutGrant,
     PreparedCheckoutCliCommand,
 )
-from python_introspect.nominal.field_codec import Argument
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.projects.checkout_allocations import GoalCheckoutAllocation, StorageRule
 from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.registry.threads import Thread

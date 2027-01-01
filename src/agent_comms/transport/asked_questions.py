@@ -18,14 +18,14 @@ from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import NullMember, PresentMember
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import Terminal
 
 from agent_comms.execution.child_process import Platform
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
-from python_introspect.nominal.field_codec import NullMember, PresentMember
 from agent_comms.nominal.field_codec import QuestionId
-from python_introspect.nominal.lifecycle import LifecycleState
-from python_introspect.nominal.lifecycle_capability import Terminal
 from agent_comms.registry.activity import WakesThreadActivity
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import (

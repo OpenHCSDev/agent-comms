@@ -7,7 +7,10 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from agent_comms.execution.native_failures import NativePiUnavailable
+
 CAPABILITY = "pi-native-input-v1-live-only"
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.execution.native_session_reopen import (
     NativeSessionIdentity,
     NoSessionRetention,
@@ -15,11 +18,10 @@ from agent_comms.execution.native_session_reopen import (
 )
 from agent_comms.execution.pi_commands import GetState
 from agent_comms.execution.pi_events import PiEvent
+from agent_comms.execution.pi_payloads import SessionStatsData, SnapshotAttestation, StateData
 from agent_comms.execution.pi_wire import RequestId
 from agent_comms.execution.turn_failure import IdentityUncertain, InputIdUnavailable, TurnFailure
 from agent_comms.execution.turn_item import PiRequestKey
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.execution.pi_payloads import SessionStatsData, SnapshotAttestation, StateData
 
 if TYPE_CHECKING:
     from agent_comms.execution.backend import TurnSession

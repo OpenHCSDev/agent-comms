@@ -1,12 +1,12 @@
 from pathlib import Path
 
 from metaclass_registry.class_fact import ClassFact
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.cli_verbs.cli_result import ToolCatalogResult
 from agent_comms.cli_verbs.thread_catalog_result import ThreadLaunchSettings
 from agent_comms.execution.launch_root import LaunchRoot
-from python_introspect.nominal.field_codec import FieldCodec
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import Thread, ThreadCatalogFile
 from agent_comms.storage.locked_store import RuntimePatternFile

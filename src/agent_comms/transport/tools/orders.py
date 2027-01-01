@@ -4,12 +4,13 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import RecordProblems
+
 from agent_comms.coordination.service_passes import (
     BoardUnavailable,
     ServicePassStore,
 )
 from agent_comms.errors import TodoError
-from agent_comms.installer.build_identity import InstalledBuild
 from agent_comms.execution.turn_bound import LastTurns, TurnBound, TurnsSince
 from agent_comms.execution.turn_digests import (
     ActivityTurnView,
@@ -19,8 +20,8 @@ from agent_comms.execution.turn_digests import (
     UnavailableOrderEdits,
     UnjudgedEdits,
 )
+from agent_comms.installer.build_identity import InstalledBuild
 from agent_comms.messaging.published_message import MessagePublished
-from python_introspect.nominal.field_codec import RecordProblems
 from agent_comms.nominal.field_codec import MessageId, OrderId, ToolCallId
 from agent_comms.planning.delivery_evidence import TodoProblems
 from agent_comms.planning.order_story import OrderStory, TeamStory

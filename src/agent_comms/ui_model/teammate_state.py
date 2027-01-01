@@ -16,10 +16,10 @@ from subprocess import TimeoutExpired
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import DisclosedRecord, MalformedRecord
 
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.messaging.messages import Message
-from python_introspect.nominal.field_codec import DisclosedRecord, MalformedRecord
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.planning.goal_presentation import GoalSnapshot
 from agent_comms.planning.orders import (
@@ -37,13 +37,13 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.heartbeat_subjects import HeartbeatSubject, TeammateSubject
 from agent_comms.team.standing_rules import (
+    FamilyScan,
     HeartbeatFrame,
-    NoVerbDisposes,
     NonScanningRule,
+    NoVerbDisposes,
     ObservedTeammate,
     StandingRule,
     TeammateEvidence,
-    FamilyScan,
     UndatedStandingRule,
 )
 from agent_comms.transcript.transcript_events import OrderCall, TurnDigest

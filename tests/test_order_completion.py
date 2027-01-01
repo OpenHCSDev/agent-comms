@@ -6,6 +6,7 @@ import time
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
 
 from agent_comms.errors import TodoError
 from agent_comms.execution.child_outcome import OrderCheckFailedError
@@ -13,7 +14,6 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.build_identity import RecordedBuildIdentity
 from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.runtime_resolution import RuntimeResolution
-from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
 from agent_comms.planning.order_checks import CheckedCommit, CountCheckResult, OrderCheck
 from agent_comms.planning.order_runs import ApplicationOrderRun
 from agent_comms.planning.orders import (

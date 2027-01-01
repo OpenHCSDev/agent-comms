@@ -6,9 +6,16 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 
+from python_introspect.nominal.field_codec import boundary_decoder
+
 from agent_comms.errors import RelationViolationError, UnknownChannelError
 from agent_comms.messaging.activity_clocks import ActivityClocks
-from agent_comms.messaging.channel_targets import ChannelTarget, DeclaredTag, PersonalChannelTarget, Tag
+from agent_comms.messaging.channel_targets import (
+    ChannelTarget,
+    DeclaredTag,
+    PersonalChannelTarget,
+    Tag,
+)
 from agent_comms.messaging.channels import (
     BuiltinChannelView,
     Channel,
@@ -25,8 +32,11 @@ from agent_comms.messaging.display_order import (
     NameChannelSort,
     ThreadSort,
 )
-from python_introspect.nominal.field_codec import boundary_decoder
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope, SettingsScopeContext
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    GlobalSettingsScope,
+    SettingsScopeContext,
+)
 
 
 @dataclass(frozen=True, slots=True)

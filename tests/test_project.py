@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 from acp import RequestError
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate, decode_updates
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.transport.native_tool_transport import AcpUpdateSink

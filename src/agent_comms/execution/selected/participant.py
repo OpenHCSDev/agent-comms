@@ -27,18 +27,19 @@ from agent_comms.coordination.errors import (
     IdentityConflict,
     StaleFence,
 )
+from agent_comms.coordination.participant_owner import ParticipantOwner
 from agent_comms.coordination.participant_store import ParticipantSnapshot
 from agent_comms.coordination.reason_codes import GivenReasonCode
 from agent_comms.coordination.response import LiveResponseOwner
 from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.executions import WireOrigin
+from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_events import CompactionEvent
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_attestation import ObservedAttestation
-from agent_comms.coordination.participant_owner import ParticipantOwner
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_turn_context import ContextObserved
@@ -73,7 +74,6 @@ from agent_comms.messaging.notification_assignment import (
 from agent_comms.messaging.notification_evidence import OwnerOutcomes
 from agent_comms.messaging.publisher import ParticipantPublisher
 from agent_comms.nominal.field_codec import RootId, ThreadLookup, TurnId
-from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 
 
 class NoLivePublication(MroDispatch):

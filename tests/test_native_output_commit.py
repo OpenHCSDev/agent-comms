@@ -3,6 +3,7 @@ import json
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.errors import TranscriptChanged
 from agent_comms.execution.acp_extension import (
@@ -11,12 +12,11 @@ from agent_comms.execution.acp_extension import (
 )
 from agent_comms.execution.agent_events import NativeRoundCommitted
 from agent_comms.execution.native_output import AssistantOutput, ToolOutput
+from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.execution.pi_events import NativeOutputCommitted, PiEvent
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.session_updates import AgentCommsUpdate
-from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.execution.transcript_sources import Through
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

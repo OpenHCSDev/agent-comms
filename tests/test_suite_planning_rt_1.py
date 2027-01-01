@@ -1,25 +1,107 @@
 """Consolidated planning behavioral regression suite (15 modules, 55 tests)."""
 
+import json
+import os
+import sqlite3
+import subprocess
 import time
+from contextlib import closing
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from agent_comms.errors import BirthChangedError
-from agent_comms.messaging.channel_targets import ThreadTarget
+
+import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.cli import main
+from agent_comms.cli_bridges.claude_protocol import (
+    ClaudeUserHeader,
+    HumanPrompt,
+    TaskNotification,
+    TaskUserRecord,
+)
+from agent_comms.comms import wire
+from agent_comms.context_segments.wake_values import NoWakeGoalContext, WakeGoalContext
+from agent_comms.errors import (
+    BirthChangedError,
+    RelationViolationError,
+    StaleAttemptError,
+    UnreceivedAnswerError,
+    UnresolvedAttemptError,
+)
+from agent_comms.execution.input_disposition import InputDispositions
+from agent_comms.execution.input_key import AcpInputKey, BusInputKey
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.reported_turn import NoReportedTurn, ReportedTurn, ReportedTurnState
+from agent_comms.execution.root_runtime import RootRuntime
+from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution, FinalStopMissing
+from agent_comms.execution.turn_lease import FinishedTurn, StoredTurnRecord, TurnLeaseFence
+from agent_comms.messaging.channel_targets import CommandTarget, TeammatesTag, ThreadTarget
+from agent_comms.messaging.messages import NoticeRole
+from agent_comms.messaging.routing import ScheduledTurn
+from agent_comms.messaging.sending import TeamReceipts
+from agent_comms.nominal.field_codec import (
+    AcpSessionId,
+    GoalId,
+    InputId,
+    NoAttemptId,
+    RetryDecisionId,
+    TurnId,
+)
+from agent_comms.planning.attempt_resolution import DecidedResolution, RetryDecision
 from agent_comms.planning.goal_actions import (
+    ActiveGoalAction,
+    BlockedGoalAction,
     ChokeholdPausedGoalAction,
+    ClearGoalAction,
     CompletedGoalAction,
+    EditGoalAction,
+    GoalAction,
+    GoalPrecondition,
+    ModelInvocable,
     OwnerInvocable,
     PausedGoalAction,
+    RetryGoalAction,
+    RuntimeInvocable,
+    SetGoalAction,
+    StandbyGoalAction,
 )
-from agent_comms.planning.goal_states import ActiveGoal, CompletedGoal, OwnerPause
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from agent_comms.task_attachments.owner_notices import ChokeholdNotice, VibeCheckNotice
-from agent_comms.team.team_hud import Chokehold
-from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_invocation import invoke_tool
-from dataclasses import replace
-from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.planning.goal_attempts import GoalAttemptStore
+from agent_comms.planning.goal_control import GoalControlSource
+from agent_comms.planning.goal_events import GoalChanged, GoalUnchanged
+from agent_comms.planning.goal_failure_observation import NoFailedTurnEvidence
+from agent_comms.planning.goal_generation import (
+    BlockedGeneration,
+    CancelledGeneration,
+    ReadyGeneration,
+    ReservedGeneration,
+)
+from agent_comms.planning.goal_ledger import (
+    AttemptRecord,
+    FailedTurnObservation,
+    Generation,
+    GoalWorkDecision,
+    MissingGoalGenerationError,
+)
+from agent_comms.planning.goal_presentation import UnpublishedGoalSnapshot
+from agent_comms.planning.goal_scope import OneGoal
+from agent_comms.planning.goal_states import (
+    ActiveGoal,
+    BlockedGoal,
+    CompletedGoal,
+    OwnerPause,
+    PausedGoal,
+    UnrecordedBlockGoal,
+)
+from agent_comms.planning.goal_waits import (
+    GoalWaits,
+    GoalWaitTarget,
+    GoalWaitTargetRow,
+    NoGoalWait,
+    RecordedGoalWait,
+)
+from agent_comms.planning.goals import Goal, GoalDeclaration, NoGoal
+from agent_comms.planning.order_words import VerdictReason
 from agent_comms.planning.orders import (
     CheckedCommitDelivery,
     CommitDelivery,
@@ -28,10 +110,14 @@ from agent_comms.planning.orders import (
     ListedPullRequest,
     MergedListedPullRequest,
     MergedPullRequest,
+    NoHeadOrder,
     OrderDelivery,
+    ReviewedHeadVerdict,
     UnmergedListedPullRequest,
     UnmergedPullRequest,
+    VerdictAudience,
 )
+from agent_comms.planning.owner_requests import RequestDirective
 from agent_comms.planning.pull_requests import (
     BranchDeliveryMerge,
     DeliveryMerge,
@@ -39,173 +125,40 @@ from agent_comms.planning.pull_requests import (
     PullRequestCommit,
     UnmergedDeliveryMerge,
 )
-from agent_comms.projects.work_branches import WorkBranches
-import pytest
-from agent_comms.cli_bridges.claude_protocol import (
-    ClaudeUserHeader,
-    HumanPrompt,
-    TaskNotification,
-    TaskUserRecord,
-)
-from agent_comms.errors import UnreceivedAnswerError
-from agent_comms.messaging.channel_targets import CommandTarget, TeammatesTag
-from agent_comms.messaging.sending import TeamReceipts
-from agent_comms.planning.order_words import VerdictReason
-from agent_comms.planning.orders import (
-    NoHeadOrder,
-    ReviewedHeadVerdict,
-    VerdictAudience,
-)
-from agent_comms.planning.owner_requests import RequestDirective
+from agent_comms.planning.task_scope import GoalTaskScope, TurnTaskScope
+from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.head_review import PullRequestHead
-from agent_comms.registry.thread_model import DeclaredModel
-from agent_comms.registry.threads import ExternalThread, SubagentThread
-from agent_comms.team.order import TeamContext
-from agent_comms.team.standing_rules import DirectiveUnacted
-from agent_comms.transport.tool_caller import ForkCaller, PeerCaller
-from test_forks import command, fork_bus  # noqa: F401  (fixture)
-import sqlite3
-from agent_comms.errors import UnresolvedAttemptError
-from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
-from agent_comms.nominal.field_codec import GoalId, NoAttemptId, RetryDecisionId
-from agent_comms.planning.attempt_resolution import DecidedResolution, RetryDecision
-from agent_comms.planning.goal_attempts import GoalAttemptStore
-from agent_comms.planning.goal_generation import (
-    BlockedGeneration,
-    CancelledGeneration,
-    ReadyGeneration,
-)
-from agent_comms.planning.goal_ledger import AttemptRecord, GoalWorkDecision
-import os
-from agent_comms.comms import wire
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.planning.goal_actions import (
-    ActiveGoalAction,
-    BlockedGoalAction,
-    GoalPrecondition,
-    OwnerInvocable,
-    PausedGoalAction,
-    SetGoalAction,
-)
-from agent_comms.planning.goal_scope import OneGoal
-from agent_comms.planning.goal_states import UnrecordedBlockGoal
-from agent_comms.planning.goals import Goal
-from agent_comms.storage.locked_store import RegistryFile
-from agent_comms.transport.request import ToolRequest
-from conftest import installed_comms
-from agent_comms.transport.tools.goals import CommsGoalTool
-from agent_comms.planning.goal_actions import ActiveGoalAction
-from agent_comms.planning.goal_actions import ClearGoalAction
-from agent_comms.planning.goal_actions import CompletedGoalAction
-from agent_comms.planning.goal_actions import GoalAction
-from agent_comms.planning.goal_actions import PausedGoalAction
-from agent_comms.planning.goal_actions import RetryGoalAction
-from agent_comms.planning.goal_actions import SetGoalAction
-from agent_comms.planning.goal_control import GoalControlSource
-from agent_comms.planning.goals import GoalDeclaration
-from agent_comms.planning.goals import NoGoal
-from agent_comms.nominal.field_codec import GoalId
-import json
-from agent_comms.errors import StaleAttemptError, UnresolvedAttemptError
-from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution, FinalStopMissing
-from agent_comms.execution.turn_lease import FinishedTurn, StoredTurnRecord, TurnLeaseFence
-from agent_comms.nominal.field_codec import GoalId, TurnId
-from agent_comms.planning.goal_failure_observation import NoFailedTurnEvidence
-from agent_comms.planning.goal_generation import BlockedGeneration
-from agent_comms.planning.goal_ledger import AttemptRecord, FailedTurnObservation, Generation
+from agent_comms.projects.work_branches import WorkBranches
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, TurnIdentity
-import subprocess
-from agent_comms.cli import main
-from agent_comms.execution.root_runtime import RootRuntime
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import GoalId
-from agent_comms.planning.goal_actions import (
-    ActiveGoalAction,
-    BlockedGoalAction,
-    CompletedGoalAction,
-    EditGoalAction,
-    GoalAction,
-    GoalPrecondition,
-    OwnerInvocable,
-    PausedGoalAction,
-    SetGoalAction,
-    StandbyGoalAction,
+from agent_comms.registry.thread_model import DeclaredModel
+from agent_comms.registry.threads import (
+    ChosenModel,
+    ExternalThread,
+    NativeThread,
+    NextTurnConfiguration,
+    SubagentThread,
+    Thread,
 )
-from agent_comms.planning.goal_events import GoalChanged, GoalUnchanged
-from agent_comms.planning.goal_presentation import UnpublishedGoalSnapshot
-from agent_comms.planning.goal_states import OwnerPause, PausedGoal
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.storage.locked_store import RegistryFile
+from agent_comms.storage.typed_table import ReconciledFile, WriterOwnedFile
+from agent_comms.task_attachments.owner_notices import ChokeholdNotice, VibeCheckNotice
+from agent_comms.team.order import TeamContext
+from agent_comms.team.standing_rules import DirectiveUnacted
+from agent_comms.team.team_hud import Chokehold
 from agent_comms.transport.owner_connection import CapturedOwner
+from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.runtime_request import RuntimeRequest
 from agent_comms.transport.runtime_requests import UpdateGoalRuntimeRequest
-from agent_comms.messaging.routing import ScheduledTurn
-from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.planning.goal_generation import (
-    ReadyGeneration,
-    ReservedGeneration,
-)
-from agent_comms.planning.goal_states import ActiveGoal
-from delivery_owner_fixture import canonical_agent
-from agent_comms.planning.goal_actions import (
-    ActiveGoalAction,
-    GoalPrecondition,
-    OwnerInvocable,
-    PausedGoalAction,
-    SetGoalAction,
-)
-from goal_owner_fixture import canonical_goal_wire
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.input_key import BusInputKey
-from agent_comms.messaging.messages import NoticeRole
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import TurnId
-from agent_comms.planning.goal_actions import GoalPrecondition, SetGoalAction, StandbyGoalAction
-from agent_comms.planning.goal_waits import GoalWaitTarget
-from agent_comms.planning.goal_waits import NoGoalWait
-from agent_comms.planning.goal_waits import GoalWaits
-from agent_comms.planning.goal_waits import GoalWaitTargetRow
-from agent_comms.planning.goal_waits import RecordedGoalWait
-from agent_comms.storage.typed_table import ReconciledFile
-from agent_comms.storage.typed_table import WriterOwnedFile
-from test_goal_standby_liveness import _finish
-from test_goal_standby_liveness import _waiting
-from agent_comms.context_segments.wake_values import NoWakeGoalContext, WakeGoalContext
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.reported_turn import NoReportedTurn, ReportedTurn, ReportedTurnState
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import GoalId, TurnId
-from agent_comms.planning.goal_actions import (
-    ActiveGoalAction,
-    BlockedGoalAction,
-    ClearGoalAction,
-    CompletedGoalAction,
-    GoalAction,
-    GoalPrecondition,
-    PausedGoalAction,
-    SetGoalAction,
-)
-from agent_comms.planning.goals import Goal, NoGoal
-from agent_comms.planning.task_scope import GoalTaskScope, TurnTaskScope
-from agent_comms.registry.threads import ChosenModel, NativeThread, NextTurnConfiguration, Thread
+from agent_comms.transport.tool_caller import ForkCaller, PeerCaller, ThreadCaller
+from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.transport.tools.goals import CommsGoalTool, CommsResumeGoalTool, CommsSetGoalTool
-from contextlib import closing
-from agent_comms.execution.input_key import AcpInputKey
-from agent_comms.nominal.field_codec import GoalId, InputId
-from agent_comms.planning.goal_actions import (
-    ActiveGoalAction,
-    GoalPrecondition,
-    ModelInvocable,
-    OwnerInvocable,
-    RetryGoalAction,
-    RuntimeInvocable,
-)
-from agent_comms.planning.goal_generation import ReadyGeneration
-from agent_comms.planning.goal_ledger import MissingGoalGenerationError
-from agent_comms.planning.goal_states import BlockedGoal
-from agent_comms.planning.goal_states import CompletedGoal
+from conftest import installed_comms
+from delivery_owner_fixture import canonical_agent
+from goal_owner_fixture import canonical_goal_wire
+from test_forks import command, fork_bus  # noqa: F401  (fixture)
+from test_goal_standby_liveness import _finish, _waiting
 from test_problem_goal_completion import AssignedProblems, assigned_problems
-
 
 # --- test_chokehold_release.py ---
 

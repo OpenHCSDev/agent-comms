@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.lifecycle_capability import Active, Complete
 
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.assignment_states import CompletedAssignment
@@ -37,17 +38,17 @@ from agent_comms.coordination.response import (
     publish_fenced_response,
 )
 from agent_comms.coordination.results import AlreadyApplied
-from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 from agent_comms.coordination.tables.executions import (
     ExecutionRecord,
     NoPointedExecution,
     WireOrigin,
 )
 from agent_comms.coordination.tables.publications import PublicationEvidence, PublicationIntents
+from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_origin import WireInputOrigin
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.selected.source_batch import SelectedSource
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.publisher import ParticipantPublisher
@@ -58,7 +59,6 @@ from agent_comms.nominal.field_codec import (
     ThreadLookup,
     TurnId,
 )
-from python_introspect.nominal.lifecycle_capability import Active, Complete
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.threads import NativeThread

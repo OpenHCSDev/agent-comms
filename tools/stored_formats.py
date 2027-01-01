@@ -17,7 +17,6 @@ import json
 from collections.abc import Iterator, Mapping
 
 from nominal_refactor_advisor import audit
-
 from python_introspect.nominal.field_codec import FieldCodec
 
 

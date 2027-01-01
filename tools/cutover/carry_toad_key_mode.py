@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, WireName
 from toad.key_modes import KeyMode, Standard, VimNormal
 from toad.preferences import SavedSettings
 from toad.settings_schema import ToadSettings, UiSettings
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.installer.probes.carry import Carried, Carry
-from python_introspect.nominal.field_codec import FieldCodec, WireName
 from agent_comms.storage.locked_store import RootFile
 from agent_comms.storage.store_files import AtomicFile
 

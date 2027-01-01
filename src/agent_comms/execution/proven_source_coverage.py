@@ -13,6 +13,9 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Active
+
 from agent_comms.coordination.cohort import AcceptedCohort, _claim_record
 from agent_comms.coordination.cohort_schema import ClaimBatchAcknowledgements, CohortTable
 from agent_comms.coordination.coordinator import Coordination
@@ -25,11 +28,11 @@ from agent_comms.execution.historical_native_inputs import (
 )
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_input_record import (
+    NativeRuntimeTable,
     NumberNativeColumn,
     TextNativeColumn,
     UnrecordedNativeColumn,
 )
-from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import (
     CurrentNativeCursor,
     NativeRuntimeInput,
@@ -39,9 +42,7 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.bus_source_page import CoveragePage
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_bus import MessageBus
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import RootId, ThreadLookup
-from python_introspect.nominal.lifecycle_capability import Active
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.storage.private_path import ObservedPath, PresentPath
 from agent_comms.waking.wake_policy import RecipientDecision

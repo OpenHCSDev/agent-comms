@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Annotated
 
 from live_surfaces.providers import RecordProvider, SurfaceProvider
-
 from python_introspect.nominal.field_codec import (
     Description,
     TaggedRecordMember,

@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
@@ -22,12 +23,11 @@ from agent_comms.execution.input_attempt import (
     UnresolvedInputReference,
 )
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.input_origin import DeliveredInput, UndeliveredInput, WireInputOrigin
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import InputId, MessageId, TurnId
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from stored_inputs import stored_inputs

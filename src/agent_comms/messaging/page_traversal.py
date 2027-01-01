@@ -19,6 +19,7 @@ from python_introspect.nominal.field_codec import (
     TaggedRecordMember,
     TaggedUnion,
 )
+
 from agent_comms.transport.tool_result import ToolResult
 
 if TYPE_CHECKING:

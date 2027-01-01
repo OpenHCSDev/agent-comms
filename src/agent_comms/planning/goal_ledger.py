@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import MalformedRecord
+from python_introspect.nominal.lifecycle_capability import Failed
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms import errors
 from agent_comms.coordination.errors import DeferredRead
@@ -18,7 +21,6 @@ from agent_comms.execution.goal_turn_permit import GoalTurnPermit
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_failure_reads import GoalFailureReservation
 from agent_comms.execution.turn_item import UsageChargeId
-from python_introspect.nominal.field_codec import MalformedRecord
 from agent_comms.nominal.field_codec import (
     AttemptId,
     AttemptToken,
@@ -26,7 +28,6 @@ from agent_comms.nominal.field_codec import (
     NoAttemptId,
     TurnId,
 )
-from python_introspect.nominal.lifecycle_capability import Failed
 from agent_comms.planning.attempt_resolution import (
     AttemptResolution,
     GoalCleared,
@@ -81,7 +82,6 @@ from agent_comms.storage.typed_table import (
     TextStorage,
     TypedTable,
 )
-from python_introspect.nominal.text_digest import TextDigest
 
 
 class GoalLedgerRow(DurableTables, TypedTable, declared_name=None):

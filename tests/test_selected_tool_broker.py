@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 import agent_comms.execution.selected.tool_broker as broker
 from agent_comms.coordination.coordinator import Coordination
@@ -27,7 +28,6 @@ from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
 from agent_comms.execution.pi_payloads import AssistantMessage, ReportedParts
 from agent_comms.execution.provider_records import ToolCallContent
 from agent_comms.messaging.envelope_claim_transitions import WakeClaim
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     ClaimId,

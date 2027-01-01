@@ -4,16 +4,22 @@ from __future__ import annotations
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
-from itertools import takewhile
 from dataclasses import dataclass
+from itertools import takewhile
 from typing import TYPE_CHECKING, ClassVar, Literal
 from urllib.parse import quote
 
 from metaclass_registry.declared_family import UnknownFamilyMember
 from pydantic import Field, JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire
-from agent_comms.cli_bridges.harness_questions import AsksPerson, HarnessQuestions, IgnoredQuestions, OnceOrReject
+from agent_comms.cli_bridges.harness_questions import (
+    AsksPerson,
+    HarnessQuestions,
+    IgnoredQuestions,
+    OnceOrReject,
+)
 from agent_comms.cli_bridges.opencode_parts import MessageInfo, Part, SavedMessage, UserMessage
 from agent_comms.cli_bridges.runtime_updates import (
     AllTurnsEnded,
@@ -31,7 +37,6 @@ from agent_comms.execution.questions import (
     Question,
 )
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
-from python_introspect.nominal.field_codec import FieldCodec
 
 if TYPE_CHECKING:
     from agent_comms.cli_bridges.opencode import OpenCodeConnection

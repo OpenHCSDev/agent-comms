@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetActionCommand
-from agent_comms.cli_verbs.cli_verb import NamedCliCommand
 from agent_comms.cli_verbs.cli_commands import (
     ThreadArchivedResult,
     ThreadCreatedResult,
@@ -23,6 +23,7 @@ from agent_comms.cli_verbs.cli_inbox import (
     ThreadExecutionResult,
 )
 from agent_comms.cli_verbs.cli_result import CliResult, TargetEditResult
+from agent_comms.cli_verbs.cli_verb import NamedCliCommand
 from agent_comms.cli_verbs.delete_view import DeleteViewCliCommand
 from agent_comms.cli_verbs.fork import ForkCliCommand
 from agent_comms.cli_verbs.history import HistoryCliCommand
@@ -54,10 +55,22 @@ from agent_comms.messaging.send_result import (
     CorrectionComplete,
     SendResult,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.presentation import ChannelView
+from agent_comms.projects.checkout_changes import (
+    execute_checkout_action,
+    read_checkout_changes,
+)
+from agent_comms.projects.checkout_changes_wire import (
+    CheckoutActionResult,
+    CheckoutChanges,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.work_branches import WorkBranches
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    ScopedSettingsProjection,
+)
 from agent_comms.registry.thread_identity import ToolName
 from agent_comms.registry.thread_model import UndeclaredModel
 from agent_comms.registry.thread_results import (
@@ -76,15 +89,17 @@ from agent_comms.registry.threads import (
     StartOwnerControl,
 )
 from agent_comms.task_attachments.task_sources import Constraint, Decision, Subtask
+from agent_comms.team.shadow_watch import ShadowWatch
 from agent_comms.team.standing import InstallDue
+from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.host_logs import HostLogRead
 from agent_comms.transport.native_tools import CommunicationCall
 from agent_comms.transport.owner_connection import OwnerConnection
+from agent_comms.transport.remote_core import AwaitsWork
 from agent_comms.transport.runtime_requests import QueueActionRuntimeRequest
 from agent_comms.transport.runtime_server import ServedRuntimeRequest
 from agent_comms.transport.serving.owner_launch import HostResources
-from agent_comms.transport.remote_core import AwaitsWork
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_request import (
@@ -114,6 +129,10 @@ from agent_comms.transport.tool_request import (
 )
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools import channels
+from agent_comms.transport.tools.checkout_tools import (
+    CommsCheckoutActionTool,
+    CommsCheckoutChangesTool,
+)
 from agent_comms.transport.tools.commands import (
     AuthoredTaskRequest,
     AvailableTool,
@@ -123,8 +142,8 @@ from agent_comms.transport.tools.commands import (
     CommsArchiveTool,
     CommsCancelRestartTool,
     CommsCliInboxTool,
-    CommsCollaborationTool,
     CommsCollaborationsTool,
+    CommsCollaborationTool,
     CommsConstraintTool,
     CommsDecisionTool,
     CommsDeleteViewTool,
@@ -164,11 +183,6 @@ from agent_comms.transport.tools.commands import (
     VisibleCollaborator,
     WorkBranchList,
 )
-from agent_comms.transport.asked_questions import AskedQuestions
-from agent_comms.transport.tools.checkout_tools import (
-    CommsCheckoutActionTool,
-    CommsCheckoutChangesTool,
-)
 from agent_comms.transport.tools.model_tools import (
     CommsModelTool,
     ModelChanged,
@@ -176,6 +190,7 @@ from agent_comms.transport.tools.model_tools import (
 from agent_comms.transport.tools.settings_tools import CommsSetAgentSettingsTool
 from agent_comms.transport.tools.sidebar import (
     ChannelOrderSet,
+    CommsAnswerQuestionTool,
     CommsCaptureHumanInputTool,
     CommsContextInspectionTool,
     CommsExportWireTool,
@@ -196,35 +211,20 @@ from agent_comms.transport.tools.sidebar import (
     CommsSortChannelTool,
     CommsTargetActionsTool,
     CommsTargetEditTool,
-    CommsAnswerQuestionTool,
     CommsThreadsTool,
     CommsUserSendTool,
     ContextInspectionRead,
     OwnerAnswered,
     PageMarked,
+    QuestionAnswered,
     QueueActionApplied,
     RelationshipOrdered,
     SavedManifestRequest,
     ShadowToggled,
     TargetActionsRead,
-    QuestionAnswered,
     ThreadListing,
     ThreadViewMarked,
 )
-from agent_comms.projects.checkout_changes import (
-    execute_checkout_action,
-    read_checkout_changes,
-)
-from agent_comms.projects.checkout_changes_wire import (
-    CheckoutActionResult,
-    CheckoutChanges,
-)
-from agent_comms.registry.agent_settings import AgentSettings
-from agent_comms.registry.agent_settings_wire import (
-    AgentSettingsScope,
-    ScopedSettingsProjection,
-)
-from agent_comms.team.shadow_watch import ShadowWatch
 from agent_comms.working_memory.working_memory_labels import JevClassifier
 from agent_comms_hooks import ToolRefusedError
 

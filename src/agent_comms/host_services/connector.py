@@ -9,13 +9,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Self
 
-from agent_comms.transport.connector_verbs import (
-    LOOPBACK,
-    PORT,
-    ConnectorOptions,
-    ConnectorVerb,
-    ServeEndpoint,
+from python_introspect.nominal.field_codec import (
+    Argument,
+    FieldCodec,
+    MalformedRecord,
+    PathText,
 )
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.execution.launch_root import LaunchRoot
@@ -23,17 +23,18 @@ from agent_comms.host_services import ServiceNotServingError, SystemdUserService
 from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.storage.locked_store import BusStoreFile
-from python_introspect.nominal.field_codec import (
-    Argument,
-    FieldCodec,
-    MalformedRecord,
-    PathText,
-)
 from agent_comms.transport.connector_store import (
     ConnectorStore,
     ReadServiceAccess,
     ServiceAccess,
     TemporaryServiceAccess,
+)
+from agent_comms.transport.connector_verbs import (
+    LOOPBACK,
+    PORT,
+    ConnectorOptions,
+    ConnectorVerb,
+    ServeEndpoint,
 )
 from agent_comms.transport.mcp_wire import ToolsCallMessage, ToolsCallReply, ToolsCallResult
 from agent_comms.transport.request import ToolCall

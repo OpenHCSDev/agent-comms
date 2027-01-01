@@ -14,6 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 import agent_comms
 from agent_comms.execution.async_retirement import ChildRetirementFailed
@@ -35,15 +36,14 @@ from agent_comms.execution.child_process import (
     SpawnedProcess,
     SynchronousProcess,
 )
+from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_identity import STOP_GRACE_SECONDS
 from agent_comms.execution.process_platform import (
     GroupMember,
     IdentityMismatchError,
     ProcessIdentity,
 )
-from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio, DetachedChildStdio
-from python_introspect.nominal.field_codec import FieldCodec
 from process_tree_fixture import TREE, identities, ready
 
 

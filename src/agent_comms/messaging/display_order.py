@@ -5,11 +5,12 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import ClassVar
 
+from python_introspect.nominal.declared_choice import DeclaredChoice, TitledChoice
+
 from agent_comms.messaging.display_sources import (
     ChannelSortView,
     SentHistorySource,
 )
-from python_introspect.nominal.declared_choice import DeclaredChoice, TitledChoice
 
 type ChannelDisplay = ChannelSortView[type[ChannelSort]]
 

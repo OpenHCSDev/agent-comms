@@ -10,12 +10,14 @@ from typing import AsyncIterator, ClassVar
 import aiohttp
 from aiohttp import ClientError
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.codex_protocol import (
     RPC_RESPONSE,
     Capabilities,
     ClientInfo,
     CodexRefused,
+    CodexReply,
     Initialize,
     Initialized,
     InitializeResponse,
@@ -23,13 +25,11 @@ from agent_comms.cli_bridges.codex_protocol import (
     ReadRateLimits,
     Request,
     RequestParams,
-    CodexReply,
     RpcIncoming,
     RpcReply,
     RpcReplyTarget,
 )
 from agent_comms.cli_bridges.usage_reading import RateLimits
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.team.team_hud import CodexUsage, UnreadableUsage
 
 

@@ -5,19 +5,19 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.errors import TodoError
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.build_identity import RecordedBuildIdentity
 from agent_comms.installer.runtime_resolution import RuntimeResolution
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.order_runs import ApplicationOrderRun
 from agent_comms.planning.orders import (
     CorrectRunTodo,
     DeliveredProblemOrder,
-    MergedOrderBase,
     InstalledEvidence,
+    MergedOrderBase,
     MergedProgress,
     ProgressRead,
     RecordPullRequest,

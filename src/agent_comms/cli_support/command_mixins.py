@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import asyncio
+import dataclasses
 from abc import abstractmethod
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -12,6 +12,8 @@ from functools import partial
 from itertools import dropwhile
 from pathlib import Path
 from typing import Annotated, Self
+
+from python_introspect.nominal.field_codec import Argument, FieldCodec, Normalize
 
 from agent_comms.cli_bridges.history import (
     DefaultAddress,
@@ -30,7 +32,6 @@ from agent_comms.execution.turn_context import ContextManifest
 from agent_comms.installer.harness_install import Harness
 from agent_comms.messaging.channel_targets import NoChannel, OneChannel, SurroundingChannel
 from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import Argument, FieldCodec, Normalize
 from agent_comms.projects.checkout_publication import PublishingCheckout
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads

@@ -19,6 +19,8 @@ from metaclass_registry.declared_family import (
     DeclaredFirstMembers,
     RegisteredFamily,
 )
+from python_introspect.nominal.field_codec import DefaultedName, DefaultExternalName, FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.coordination.service_passes import (
@@ -40,19 +42,15 @@ from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from python_introspect.nominal.field_codec import DefaultedName, DefaultExternalName, FieldCodec
 from agent_comms.nominal.field_codec import OrderId
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.held_orders import HeldOrders
-from agent_comms.projects.checkout_allocations import MemoryUse, StorageRule, UnitStorage
-from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.planning.orders import (
-    ListedPullRequest,
     ClosedHeadReading,
     EditWorkplaces,
     HeadReviewRecord,
     HeadVerdict,
+    ListedPullRequest,
     OrderClaim,
     OrderProgress,
     OwnerRequest,
@@ -67,10 +65,11 @@ from agent_comms.planning.orders import (
     TodoStore,
 )
 from agent_comms.planning.owner_requests import OwnerRequestId, RequestDirective
-from agent_comms.planning.request_reading import RequestWithOrders
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.plan_reading import PlanReading, PlanReadings
 from agent_comms.planning.pull_requests import MergeBlock
+from agent_comms.planning.request_reading import RequestWithOrders
+from agent_comms.projects.checkout_allocations import MemoryUse, StorageRule, UnitStorage
 from agent_comms.projects.git_errors import FailedGitCommand, GitCommandError
 from agent_comms.projects.head_review import HeadReviewOrder, PullRequestHead
 from agent_comms.projects.repo import Repo
@@ -82,6 +81,7 @@ from agent_comms.projects.work_branches import (
     UnparsedSource,
     WorkBranchError,
 )
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.registry_document import (
     RegisteredTeamProject,
     RegistrySnapshot,

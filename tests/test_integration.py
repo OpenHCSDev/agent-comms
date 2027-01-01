@@ -1,6 +1,4 @@
 """Integration policy at real TOML/Git/gh boundaries; no patched Core methods."""
-from conftest import team_on_root
-
 import argparse
 import json
 import os
@@ -19,12 +17,11 @@ from agent_comms_project import AgentCommsProject, ClientTypeErrors
 from local_checker import LocalCheckerVerb
 from module_layers import MaterializedClients, Package
 from nominal_refactor_advisor import audit
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.projects import integration
 from agent_comms.errors import TodoError
 from agent_comms.execution.test_lease import TestLease
 from agent_comms.installer.runtime_resolution import PrivateUvProject, StackSources
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_words import VerdictReason
 from agent_comms.planning.orders import (
@@ -36,6 +33,7 @@ from agent_comms.planning.orders import (
     UnmergedListedPullRequest,
 )
 from agent_comms.planning.pull_requests import PullRequestCommit
+from agent_comms.projects import integration
 from agent_comms.projects.git_errors import (
     GitCommandError,
     UnavailableCommitError,
@@ -68,6 +66,7 @@ from agent_comms.transport.tool_caller import PeerCaller
 from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.transport.tools.order_commands import CommsTodoCreateTool
 from agent_comms_hooks import ToolRefusedError
+from conftest import team_on_root
 from fixture_git import ENVIRONMENT, SETTINGS
 from github_fixture import GitHubFixture
 from integration_source_fixture import MutualSources

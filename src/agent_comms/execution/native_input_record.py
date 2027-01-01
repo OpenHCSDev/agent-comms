@@ -12,6 +12,13 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, Protocol
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    JsonShapeFamily,
+    JsonShapeMember,
+    MalformedRecord,
+    NativeContext,
+)
 
 from agent_comms.coordination.assignment_states import AssignmentState, TriagePendingAssignment
 from agent_comms.coordination.contracts import validate_execution_id
@@ -28,15 +35,12 @@ from agent_comms.coordination.tables.participants import OwnerGenerations, Owner
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.native_input_proof import NativeContextProof, PositiveNativeIntegerBounds
 from agent_comms.execution.native_session_reopen import PiSessionId
-from agent_comms.execution.transcript_routes import InputDisplay, NoDisplayText, TranscriptProjection
-from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import (
-    FieldCodec,
-    JsonShapeFamily,
-    JsonShapeMember,
-    MalformedRecord,
-    NativeContext,
+from agent_comms.execution.transcript_routes import (
+    InputDisplay,
+    NoDisplayText,
+    TranscriptProjection,
 )
+from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import AssignmentId, InputId, ThreadLookup
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
@@ -47,6 +51,8 @@ from agent_comms.storage.typed_table import (
     sql_literal,
 )
 from agent_comms.transcript.transcript_events import TranscriptEvent
+
+
 class RecordedTranscriptEntry(Protocol):
     def events(self, projection: TranscriptProjection) -> list[TranscriptEvent]: ...
 

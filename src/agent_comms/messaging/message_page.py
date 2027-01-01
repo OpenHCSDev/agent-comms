@@ -8,6 +8,8 @@ from dataclasses import (
 )
 from typing import Annotated, ClassVar
 
+from python_introspect.nominal.field_codec import WireOmitDefault
+
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.history_source import HistoricalMessage, HistorySource
 from agent_comms.messaging.message_files import MessageFile
@@ -20,7 +22,6 @@ from agent_comms.messaging.read_basis import (
     NoDisplaySelection,
     SelectedDisplay,
 )
-from python_introspect.nominal.field_codec import WireOmitDefault
 from agent_comms.transport.tool_result import ToolResult
 
 

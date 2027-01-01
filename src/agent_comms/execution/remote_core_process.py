@@ -9,11 +9,11 @@ from threading import BoundedSemaphore, Lock
 from typing import ClassVar
 
 from metaclass_registry.mro_dispatch import handles
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.child_process import Platform, WorkerStart
 from agent_comms.execution.process_platform import ProcessName
 from agent_comms.execution.thread_launch import ThreadLaunch
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.storage.locked_store import ClosableResource
 from agent_comms.transport.remote_core import RemoteCoreAccess
 from agent_comms.transport.request import (

@@ -4,13 +4,21 @@ import json
 import subprocess
 import sys
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_verbs.turn_context import TurnContextCliCommand
 from agent_comms.comms import AwarenessSegment
 from agent_comms.context_segments.native_messages import TranscriptSegment
 from agent_comms.execution.context_prior import UNREAD_CONTEXT
+from agent_comms.execution.context_provenance import (
+    FileProvenance,
+    JournalProvenance,
+    NativeProvenance,
+    PreviewProvenance,
+)
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
 from agent_comms.execution.native_turn_context import (
     NativeContextManifestData,
@@ -19,16 +27,8 @@ from agent_comms.execution.native_turn_context import (
 )
 from agent_comms.execution.pi_commands import AgentCommsInspectContextSegment
 from agent_comms.execution.pi_payloads import NativeContextData
-from types import SimpleNamespace
-from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.session_file import NoSessionFile
-from agent_comms.execution.context_provenance import (
-    FileProvenance,
-    JournalProvenance,
-    NativeProvenance,
-    PreviewProvenance,
-)
 from agent_comms.execution.turn_context import (
     ContextManifest,
     ContextSourceText,
@@ -41,8 +41,7 @@ from agent_comms.execution.turn_context import (
     UnobservedDispatchRequest,
 )
 from agent_comms.execution.turn_item import PiRequestKey
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import TurnId
+from agent_comms.nominal.field_codec import AcpSessionId, TurnId
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ReportedTools,
@@ -60,8 +59,8 @@ from bus_record_fixture import context_comms
 
 # noqa: F401
 from delivery_owner_fixture import (
-    qualified_owner_launch,
     canonical_delivery_owner,
+    qualified_owner_launch,
     start_headless_owner,
 )
 

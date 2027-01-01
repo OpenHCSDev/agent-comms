@@ -13,10 +13,6 @@ from metaclass_registry.core import import_module_preserving_root_logging
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from metaclass_registry.mro_dispatch import MroDispatch
 from pydantic import JsonValue
-from typing_extensions import TypeVarTuple
-
-from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.errors import UnexposedToolError
 from python_introspect.nominal.field_codec import (
     ContextSource,
     DefaultNonNull,
@@ -28,6 +24,10 @@ from python_introspect.nominal.field_codec import (
     WireName,
     WireTransient,
 )
+from typing_extensions import TypeVarTuple
+
+from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.errors import UnexposedToolError
 from agent_comms.nominal.field_codec import ArgumentsExclude
 from agent_comms.storage.maintenance_barrier import FreshIngress
 from agent_comms.transport import served_tools

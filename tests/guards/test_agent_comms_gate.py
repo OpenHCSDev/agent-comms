@@ -19,6 +19,7 @@ import pytest
 from agent_comms_project import AgentCommsProject, ClientTypeErrors
 from module_layers import StackClient
 from nominal_refactor_advisor import audit
+from python_introspect.nominal.field_codec import FieldCodec
 
 import fixture_git
 from agent_comms.execution.child_process import (
@@ -26,7 +27,6 @@ from agent_comms.execution.child_process import (
     SpawnedProcess,
 )
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
-from python_introspect.nominal.field_codec import FieldCodec
 from process_tree_fixture import TREE, identities, ready
 
 pytestmark = pytest.mark.refactor_guard

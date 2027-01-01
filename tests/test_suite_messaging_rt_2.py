@@ -1,48 +1,117 @@
 """Consolidated messaging behavioral regression suite (18 modules, 39 tests)."""
 
 import json
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
+from functools import partial
+from multiprocessing import Pipe
+from multiprocessing.connection import Connection
+from pathlib import Path
+
 import pytest
-from agent_comms.comms import wire
-from agent_comms.messaging.bus import Bus, PublicRecord
-from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.messaging.channels import ActivityView, AnyOfMatch, ParticipantsView, ViewPredicate
-from agent_comms.messaging.display_order import LastActivityThreadSort, LastUserInputChannelSort
-from agent_comms.messaging.message_page import PageBounds
-from agent_comms.messaging.messages import InfoKind, Membership, Message
-from agent_comms.messaging.page_traversal import LiveCursor
 from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.catalog_document import CatalogDocument, ChannelPreferences
-from agent_comms.registry.catalog_store import ChannelCatalog
-from agent_comms.registry.threads import NativeThread
-from bus_history import read_history
-from test_private_human_ingress import _root
-from agent_comms.errors import HumanSendRefusedError, UnregisteredThreadError
+
+from agent_comms.comms import Comms, wire
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.errors import DMScopeChanged, PublicationActivationBlocked
+from agent_comms.errors import (
+    HumanSendRefusedError,
+    RelationViolationError,
+    UnregisteredThreadError,
+)
+from agent_comms.execution.input_key import BusInputKey, OwnedBusInputKey
+from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.messaging.audience_manifest import freeze_audience
+from agent_comms.messaging.bus import Bus, PrivateRecord, PublicRecord
+from agent_comms.messaging.bus_publication import AgentOrigin, Delivered
 from agent_comms.messaging.channel_targets import (
     CommandTarget,
     ContentChange,
     IncarnationThreadTarget,
     NamedTarget,
 )
+from agent_comms.messaging.channels import (
+    ActivityView,
+    AllOfMatch,
+    AnyOfMatch,
+    ParticipantsView,
+    SavedView,
+    ViewMatch,
+    ViewPredicate,
+)
+from agent_comms.messaging.display_order import LastActivityThreadSort, LastUserInputChannelSort
+from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.historical_views import DMDisplayHistory
 from agent_comms.messaging.historical_wire import UnobservedConversation
-from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.registry.threads import ExternalThread, NativeThread
-from bus_record_fixture import context_comms
-from collections.abc import Iterator
-from contextlib import contextmanager
-from multiprocessing import Pipe
-from multiprocessing.connection import Connection
-from pathlib import Path
-from agent_comms.comms import Comms
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.messaging.bus_publication import Delivered
+from agent_comms.messaging.human_read_cut import HumanReadCut
+from agent_comms.messaging.mentions import ThreadMention
+from agent_comms.messaging.message_notification import MessageNotification
+from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.notification_evidence import RecipientLimit
-from agent_comms.messaging.notification_progress import AnsweredResponse, UnansweredResponse
+from agent_comms.messaging.messages import (
+    ConversationRole,
+    InfoKind,
+    Membership,
+    Message,
+    MessageKind,
+)
+from agent_comms.messaging.notification_assignment import (
+    NotificationAssignment,
+    NotificationSelection,
+)
+from agent_comms.messaging.notification_evidence import AllOutcomes, OwnerOutcomes, RecipientLimit
+from agent_comms.messaging.notification_progress import (
+    AnsweredProgress,
+    AnsweredResponse,
+    CompletedProgress,
+    ConsumedDelivery,
+    ConsumingProgress,
+    FailedProgress,
+    HarnessConsumedProgress,
+    HumanReadProgress,
+    IgnoredProgress,
+    InterruptedProgress,
+    PassiveProgress,
+    PendingProgress,
+    QueuedProgress,
+    SelectedConsumedProgress,
+    SendingProgress,
+    SentProgress,
+    ShownToModelProgress,
+    TakenProgress,
+    UnansweredResponse,
+    UnrecordedProgress,
+    WorkingTakenProgress,
+)
 from agent_comms.messaging.notification_reads import LiveNotificationRead
+from agent_comms.messaging.page_traversal import LiveCursor, OlderTraversal
+from agent_comms.messaging.read_basis import ConversationCursor, NamedViewer, ReadCursor
+from agent_comms.messaging.read_ledger import (
+    ReadDocument,
+    ReadLedger,
+)
+from agent_comms.messaging.response_policy import ResponseEligibility, ResponsePolicy
+from agent_comms.messaging.routing import DeliveryScope, MessageRoute, ScheduledTurn
+from agent_comms.messaging.wake import OrdinaryControl, resolve_wake_cohort
+from agent_comms.nominal.field_codec import GoalId, MessageId, ThreadLookup
+from agent_comms.planning.goal_scope import OneGoal
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.activity import Activity, ActivityState
+from agent_comms.registry.catalog_document import CatalogDocument, ChannelPreferences
+from agent_comms.registry.catalog_store import ChannelCatalog
+from agent_comms.registry.registry_document import RegistrySnapshot, ThreadRows
+from agent_comms.registry.registry_provenance import RegistryProvenance
+from agent_comms.registry.thread_identity import (
+    AgentThreadRole,
+    UnrecordedThreadIncarnation,
+    UserThreadRole,
+)
+from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.file_observation import FileObservation, FileRevision
+from agent_comms.transport.tool_caller import ThreadCaller
+from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.ui_model.observation import (
     NotificationsObserved,
     ObserveNotifications,
@@ -50,83 +119,17 @@ from agent_comms.ui_model.observation import (
     RevisionObserved,
 )
 from agent_comms.ui_model.observation_service import ObservationService
+from agent_comms.ui_model.unread import ReplyUnread
+from bus_history import read_history
+from bus_record_fixture import context_comms
+from conftest import installed_comms
+from goal_owner_fixture import canonical_goal_wire
+from native_unread_fixture import completed_snapshot
 from observation_pass_fixture import watched_pass
 from test_coordinated_runtime import tmp_path  # noqa: F401
 from test_following_context_notifications import following_input, following_session
 from test_notification_recipient_window import frozen_window  # noqa: F401
-from agent_comms.messaging.frozen_recipient import FrozenRecipient
-from agent_comms.messaging.message_notification import MessageNotification
-from agent_comms.messaging.notification_progress import (
-    AnsweredProgress, AnsweredResponse, CompletedProgress, ConsumedDelivery, ConsumingProgress,
-    FailedProgress, HarnessConsumedProgress, HumanReadProgress, IgnoredProgress,
-    InterruptedProgress, PassiveProgress, PendingProgress, QueuedProgress,
-    SelectedConsumedProgress, SendingProgress, SentProgress, ShownToModelProgress,
-    TakenProgress, UnrecordedProgress, WorkingTakenProgress,
-)
-from agent_comms.nominal.field_codec import MessageId, ThreadLookup
-from agent_comms.messaging.mentions import ThreadMention
-from agent_comms.messaging.messages import InfoKind, Message, MessageKind
-from agent_comms.registry.thread_identity import UserThreadRole
-import sqlite3
-from agent_comms.messaging.read_basis import ReadCursor
-from agent_comms.coordination.errors import PublicationActivationBlocked
-from agent_comms.errors import RelationViolationError
-from agent_comms.messaging.human_read_cut import HumanReadCut
-from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.messaging.notification_assignment import (
-    NotificationAssignment,
-    NotificationSelection,
-)
-from agent_comms.messaging.notification_evidence import AllOutcomes, OwnerOutcomes
-from agent_comms.messaging.read_basis import ConversationCursor, ReadCursor
-from agent_comms.messaging.read_ledger import (
-    ReadDocument,
-    ReadLedger,
-)
-from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.registry_provenance import RegistryProvenance
-from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
-from agent_comms.registry.registry_document import ThreadRows
-from goal_owner_fixture import canonical_goal_wire
-from agent_comms.messaging.routing import MessageRoute
-from agent_comms.execution.input_key import BusInputKey
-from agent_comms.execution.input_key import OwnedBusInputKey
-from agent_comms.messaging.messages import ConversationRole, InfoKind, Message
-from agent_comms.messaging.response_policy import ResponseEligibility, ResponsePolicy
-from agent_comms.messaging.routing import ScheduledTurn
-from agent_comms.nominal.field_codec import GoalId
-from agent_comms.planning.goal_scope import OneGoal
-from collections.abc import Callable, Iterator
-from functools import partial
-from agent_comms.messaging.audience_manifest import freeze_audience
-from agent_comms.messaging.bus import Bus, PrivateRecord
-from agent_comms.messaging.wake import OrdinaryControl, resolve_wake_cohort
-from agent_comms.nominal.field_codec import ThreadLookup
-from agent_comms.registry.thread_identity import (
-    AgentThreadRole,
-    UserThreadRole,
-)
-from agent_comms.messaging.page_traversal import OlderTraversal
-from agent_comms.messaging.routing import DeliveryScope
-from agent_comms.messaging.channels import ActivityView, AnyOfMatch, SavedView, ViewPredicate
-from agent_comms.coordination.errors import DMScopeChanged
-from agent_comms.messaging.read_ledger import ReadLedger
-from conftest import installed_comms
-from agent_comms.messaging.channels import (
-    AllOfMatch,
-    AnyOfMatch,
-    ViewMatch,
-    ViewPredicate,
-)
-from agent_comms.transport.tool_declaration import NativeRequestTools
-from agent_comms.messaging.bus import Bus
-from agent_comms.messaging.bus_publication import AgentOrigin
-from agent_comms.registry.activity import Activity, ActivityState
-from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.ui_model.unread import ReplyUnread
-from native_unread_fixture import completed_snapshot
-
+from test_private_human_ingress import _root
 
 # --- test_channel_retirement.py ---
 

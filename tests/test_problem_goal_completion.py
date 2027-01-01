@@ -6,23 +6,23 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_verbs.reconcile_stores import ReconciledStoresResult
 from agent_comms.comms import Comms
 from agent_comms.errors import GoalRefused
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.goal_actions import (
     CompletedGoalAction,
     GoalPrecondition,
 )
+from agent_comms.planning.goal_scope import OneGoal
+from agent_comms.planning.goal_states import CompletedGoal
+from agent_comms.planning.goals import Goal
 from agent_comms.planning.order_goal_actions import (
     CreateProblemGoalAction,
     OrderGoalAction,
 )
-from agent_comms.planning.goal_scope import OneGoal
-from agent_comms.planning.goal_states import CompletedGoal
-from agent_comms.planning.goals import Goal
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
     AssignTodo,

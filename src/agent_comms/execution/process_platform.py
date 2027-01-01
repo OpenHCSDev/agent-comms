@@ -16,9 +16,6 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.host_platform import CurrentPlatform, HostFilesystem, LinuxHostFilesystem
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldDirective,
@@ -26,6 +23,9 @@ from python_introspect.nominal.field_codec import (
     SubclassUnion,
     WireRequired,
 )
+
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.host_platform import CurrentPlatform, HostFilesystem, LinuxHostFilesystem
 from agent_comms.registry.thread_identity import ThreadIncarnation, ThreadRole
 
 PR_SET_NAME = 15

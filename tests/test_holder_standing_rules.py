@@ -11,6 +11,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
 
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
@@ -51,7 +52,6 @@ from agent_comms.messaging.messages import (
 )
 from agent_comms.messaging.read_basis import DMDisplayScope, RepliesDisplayScope
 from agent_comms.messaging.sending import TeamReceipts
-from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
 from agent_comms.nominal.field_codec import (
     GoalId,
     InputId,

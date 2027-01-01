@@ -5,6 +5,8 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass
 
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.coordination.contracts import (
     MAX_IDENTIFIER_CHARS,
     require_bounded,
@@ -12,7 +14,6 @@ from agent_comms.coordination.contracts import (
     validate_execution_id,
 )
 from agent_comms.nominal.field_codec import ThreadLookup
-from python_introspect.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True, slots=True)

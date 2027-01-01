@@ -11,16 +11,6 @@ from typing import Annotated, ClassVar, Self
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 from python_introspect.choices import AnnotationChoices
-
-from agent_comms.execution.native_arguments import (
-    ModelProvider,
-    NativeArguments,
-    ProviderChoice,
-    SelectedModel,
-)
-from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
-from agent_comms.installer.harness_install import Harness, TmuxStartedHarness
 from python_introspect.nominal.field_codec import (
     Argument,
     ExternalWireValue,
@@ -31,6 +21,16 @@ from python_introspect.nominal.field_codec import (
     boundary_decoder,
     compile_decoder,
 )
+
+from agent_comms.execution.native_arguments import (
+    ModelProvider,
+    NativeArguments,
+    ProviderChoice,
+    SelectedModel,
+)
+from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
+from agent_comms.installer.harness_install import Harness, TmuxStartedHarness
 from agent_comms.registry.model_access import ModelPickAccess
 from agent_comms.registry.thread_text import AbsentText, RequiredTextChoice, TextChoice
 

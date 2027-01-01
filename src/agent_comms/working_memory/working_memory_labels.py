@@ -9,15 +9,15 @@ from typing import ClassVar, Literal
 from urllib.request import Request, urlopen
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.context_provenance import Sha256Digest
 from agent_comms.execution.turn_context import ContextSpan
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.working_memory.working_memory_questions import OtherSpan, SpanAnswer, SpanQuestion
-from python_introspect.nominal.text_digest import TextDigest
 
 
 class Classifier(DeclaredFamily, affix="Classifier"):

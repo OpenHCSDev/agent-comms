@@ -6,10 +6,11 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import boundary_decoder
+
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.declared_uv import DeclaredUv
 from agent_comms.installer.refusals import UpgradeRefused
-from python_introspect.nominal.field_codec import boundary_decoder
 from agent_comms.storage.private_path import PrivateDirectoryRole
 
 

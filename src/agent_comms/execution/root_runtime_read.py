@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import PathText, WireOmitDefault
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -18,7 +19,6 @@ from agent_comms.execution.process_platform import (
     ProcessState,
 )
 from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
-from python_introspect.nominal.field_codec import PathText, WireOmitDefault
 from agent_comms.storage.locked_store import (
     BusStoreFile,
     DependentLockedStore,

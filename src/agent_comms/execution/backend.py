@@ -15,17 +15,6 @@ message also fail the turn, carrying ``errorMessage`` and typed diagnostics.
 
 from __future__ import annotations
 
-from agent_comms.execution.agent_backend import NO_INPUT_START_LISTENER, InputStartListener
-from agent_comms.execution.failure_source import UnrecordedFailureSource
-from agent_comms.execution.pi_counts import UsageAccount
-from agent_comms.execution.pi_payloads import (
-    AssistantMessage,
-    PayloadSession,
-    TurnPayloadSession,
-    UserMessage,
-)
-from agent_comms.execution.runtime_observations import ContextInfo
-
 import asyncio
 import json
 from abc import ABC, abstractmethod
@@ -45,23 +34,34 @@ from pathlib import Path
 from typing import Any, ClassVar, Generic, TypeVar
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import MalformedRecord
 
-from agent_comms.execution import agent_events as events
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution import agent_events as events
 from agent_comms.execution import pi_commands as commands
 from agent_comms.execution import pi_events as pi
-from agent_comms.registry.thread_identity import OfferedTools, UnobservedTools
-from agent_comms.execution.acp_failure import ProviderRetryResult
+from agent_comms.execution.acp_failure import (
+    NoRetry,
+    ProviderRetryResult,
+)
+from agent_comms.execution.agent_backend import NO_INPUT_START_LISTENER, InputStartListener
 from agent_comms.execution.cursor_publication import CursorDelivery
+from agent_comms.execution.failure_source import (
+    FailureSource,
+    UnrecordedFailureSource,
+)
 from agent_comms.execution.finish_signal import NO_FINISH_SIGNAL, FinishSignal
 from agent_comms.execution.image_input import ImageInput
+from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_attestation import AttestationError
 from agent_comms.execution.native_child import NativeChildState, PiSessionChild
 from agent_comms.execution.native_entries import NativeEvidenceScope
-from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.native_failures import NativePiUnavailable, NativeRequestFailure
 from agent_comms.execution.native_input_proof import NativeContextProof, NativeInputCommit
 from agent_comms.execution.native_pi import NativePiRpcLaunch, read_tracked_input_commitment
+from agent_comms.execution.native_prompt_binding import native_request_digest
 from agent_comms.execution.native_session_callbacks import (
+    NativeSessionCallbacks,
     PromptSessionCallbacks,
     SessionOutputCallbacks,
 )
@@ -69,21 +69,36 @@ from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
 from agent_comms.execution.native_startup import NATIVE_STARTUP_POLICY, NativeStartup
 from agent_comms.execution.participant_identity import ParticipantIdentity
+from agent_comms.execution.pi_counts import UsageAccount
+from agent_comms.execution.pi_events import CancelledUiChoice, DialogUiRequest, ExtensionUiChoice
+from agent_comms.execution.pi_payloads import (
+    AssistantMessage,
+    NativeMessageFailureSource,
+    PayloadSession,
+    TurnPayloadSession,
+    UserMessage,
+)
 from agent_comms.execution.pi_rpc import PiRpcChannel
-from agent_comms.execution.pi_wire import RequestId
-from agent_comms.execution.native_prompt_binding import native_request_digest
+from agent_comms.execution.pi_wire import (
+    LiveStatusClaim,
+    McpLiveAcknowledgement,
+    PiDiagnostic,
+    RequestId,
+)
 from agent_comms.execution.prompt_state import PromptState, QueuedOperation, UnwrittenPrompt
 from agent_comms.execution.request_progress import (
     NO_REQUEST_OBSERVER,
     RequestObserver,
     RequestProgress,
 )
+from agent_comms.execution.runtime_observations import ContextInfo
 from agent_comms.execution.send_outcome import NO_SEND_BOUNDARY, SendBoundary
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.stats_callbacks import WatchdogSessionRead
 from agent_comms.execution.turn_context import InputContributionCoordinates
 from agent_comms.execution.turn_failure import (
     BackendDidNotExit,
+    ExtensionUiFailed,
     FollowupUnrecognized,
     IdentityUncertain,
     InputIdUnavailable,
@@ -91,6 +106,7 @@ from agent_comms.execution.turn_failure import (
     NativeChildSignaled,
     NativeLaunchInvalid,
     NativePreflightExit,
+    NoTurnFailure,
     TurnFailure,
 )
 from agent_comms.execution.turn_inbox import TurnInbox, TurnInboxItem
@@ -106,8 +122,8 @@ from agent_comms.execution.turn_watchdog import (
     TurnWaitExpired,
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
-from python_introspect.nominal.field_codec import MalformedRecord
 from agent_comms.nominal.field_codec import InputId
+from agent_comms.registry.thread_identity import OfferedTools, UnobservedTools
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.transport.native_tool_mode import NativeToolMode
 from agent_comms.transport.native_tool_transport import (
@@ -115,23 +131,7 @@ from agent_comms.transport.native_tool_transport import (
     UnboundToolTransport,
 )
 from agent_comms.transport.tool_declaration import SelectedToolDenied
-from agent_comms.execution.pi_events import CancelledUiChoice, DialogUiRequest, ExtensionUiChoice
-from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement
-from agent_comms.execution.turn_failure import ExtensionUiFailed
-from agent_comms.execution.acp_failure import (
-    NoRetry,
-)
-from agent_comms.execution.failure_source import (
-    FailureSource,
-)
-from agent_comms.execution.native_arguments import SelectedModel
-from agent_comms.execution.native_failures import NativeRequestFailure
-from agent_comms.execution.native_session_callbacks import (
-    NativeSessionCallbacks,
-)
-from agent_comms.execution.pi_payloads import NativeMessageFailureSource
-from agent_comms.execution.pi_wire import PiDiagnostic
-from agent_comms.execution.turn_failure import NoTurnFailure
+
 
 @dataclass
 class TurnOutput(SessionOutputCallbacks):

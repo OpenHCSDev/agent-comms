@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import BinaryIO, ClassVar, Literal, Self
 
 from pydantic import Field
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_protocol import (
@@ -31,7 +32,6 @@ from agent_comms.cli_bridges.history import (
     PositionedJsonLines,
 )
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, SessionFacts
-from agent_comms.team.team_comms import TeamComms
 from agent_comms.cli_bridges.session_ledger import SessionLedger
 from agent_comms.cli_bridges.wire_models import WireModel, WireReference
 from agent_comms.execution.claude_session_file import ClaudeSessionFile
@@ -40,9 +40,10 @@ from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.watched import ChangeSignal
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_text import NamedSession, NoThreadText, ThreadText
 from agent_comms.storage.native_changes import ChangeSource, FileSource
+from agent_comms.team.team_comms import TeamComms
+
 
 class SubagentMeta(WireModel):
     """What Claude Code writes beside a subagent's transcript (`agent-<id>.meta.json`) when it

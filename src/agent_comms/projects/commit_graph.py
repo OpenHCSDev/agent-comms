@@ -23,8 +23,8 @@ from typing import Annotated, ClassVar, Final, Self
 
 from immutables import Map, MapMutation
 from metaclass_registry.declared_family import DeclaredFamily
-
 from python_introspect.nominal.field_codec import FieldCodec, GitCommitText, PathText
+
 from agent_comms.projects.checkout_status import GitHead
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import GitCommandError, UnavailableCommitError

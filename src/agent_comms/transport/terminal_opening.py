@@ -8,6 +8,12 @@ from pathlib import Path
 from typing import Annotated
 
 from aiohttp import web
+from python_introspect.nominal.field_codec import (
+    AbsolutePathText,
+    FieldCodec,
+    TaggedRecordMember,
+    TaggedUnion,
+)
 
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.login import LoginInvocation
@@ -19,12 +25,6 @@ from agent_comms.execution.provider_account import (
     SignInAction,
 )
 from agent_comms.execution.shell_launch import ShellLaunch
-from python_introspect.nominal.field_codec import (
-    AbsolutePathText,
-    FieldCodec,
-    TaggedRecordMember,
-    TaggedUnion,
-)
 from agent_comms.transport.terminal_session import TerminalSession
 from agent_comms.transport.terminal_wire import TerminalGeometry, TextTerminalOutput
 

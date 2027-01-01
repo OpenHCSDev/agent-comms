@@ -4,13 +4,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_verbs.restore_owner import RestoreOwnerCliCommand
 from agent_comms.cli_verbs.start import StartCliCommand
 from agent_comms.comms import Comms
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.installer.native_package import VerifiedNativePackage
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.team.pi_rule_gate import PiRedeal

@@ -6,9 +6,9 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import RecordProblems
 
 from agent_comms.errors import TodoError
-from python_introspect.nominal.field_codec import RecordProblems
 from agent_comms.planning.order_runs import OrderRun
 from agent_comms.projects.git_errors import SourceReadFailure
 from agent_comms.projects.repo import Repo

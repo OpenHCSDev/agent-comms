@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import json
 import subprocess
+from pathlib import Path
+
 import pytest
 from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.comms import Comms
+from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.projects.checkout_changes import (
     execute_checkout_action,
     prepare_thread_checkout,
@@ -23,24 +28,19 @@ from agent_comms.projects.checkout_changes_wire import (
     SaveSnapshotCheckoutAction,
     WorkingTreeDiffScope,
 )
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.git_errors import GitCommandError
+from agent_comms.projects.repo import Repo
+from agent_comms.projects.storage_floor import StorageFloor
+from agent_comms.registry.threads import ExternalThread, NativeThread
+from agent_comms.resources.cli import GIB, HomeDiskLimit
 from agent_comms.transport.served_tools.served import (
     ServedCommsCheckoutActionTool,
     ServedCommsCheckoutChangesTool,
 )
-from agent_comms.transport.tool_caller import HumanCaller
-from agent_comms_hooks import ToolRefusedError
-import json
-from agent_comms.comms import Comms
-from agent_comms.messaging.channel_targets import ChannelTarget
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.storage_floor import StorageFloor
-from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.resources.cli import GIB, HomeDiskLimit
-from agent_comms.transport.tool_caller import ThreadCaller
+from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
 from agent_comms.transport.tool_request import ServedRequest
-from agent_comms.projects.git_errors import GitCommandError
-from agent_comms.projects.repo import Repo
-
+from agent_comms_hooks import ToolRefusedError
 
 # --- test_checkout_changes.py ---
 
@@ -164,6 +164,7 @@ def test_checkout_commit_action_and_branch_diff_and_isolated_worktree(comms, tmp
 
 def test_search_messages_tool_finds_channel_and_bus_wide_matches(comms, tmp_path: Path) -> None:
     import os
+
     from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.projects.checkouts import Checkout
     from agent_comms.transport.served_tools.ui_reads import ServedCommsSearchMessagesTool

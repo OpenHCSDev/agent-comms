@@ -12,6 +12,12 @@ from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+from python_introspect.nominal.field_codec import (
+    ContextSource,
+    WireForm,
+    WireName,
+    WireOmitDefault,
+)
 
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.execution.process_platform import ProcessIdentity
@@ -29,12 +35,6 @@ from agent_comms.messaging.notification_evidence import (
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
 from agent_comms.messaging.send_result import CorrectionResult
 from agent_comms.messaging.tag_edits import ListTagEdit, TagEdit
-from python_introspect.nominal.field_codec import (
-    ContextSource,
-    WireForm,
-    WireName,
-    WireOmitDefault,
-)
 from agent_comms.planning.task_scope import CurrentTaskScopeSelection, TaskScopeSelection
 from agent_comms.presentation import ChannelView
 from agent_comms.projects.work_branches import WorkBranch

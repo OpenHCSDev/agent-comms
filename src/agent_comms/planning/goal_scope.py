@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from typing import TypedDict
 
 from python_introspect.nominal.field_codec import NullMember, SingleFieldValue
+
 from agent_comms.nominal.field_codec import GoalId
+
 
 class FailureKey(TypedDict, total=False):
     """The attempt ledger columns a scope narrows a failure read by."""

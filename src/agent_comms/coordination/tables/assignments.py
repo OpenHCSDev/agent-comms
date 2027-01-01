@@ -7,6 +7,8 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from typing import Annotated, ClassVar, Self
 
+from python_introspect.nominal.field_codec import SnapshotExclude, WireName, projected
+
 from agent_comms.coordination.assignment_states import AssignmentState, EngagedAssignment
 from agent_comms.coordination.contracts import (
     MAX_IDENTIFIER_CHARS,
@@ -17,15 +19,14 @@ from agent_comms.coordination.contracts import (
     validate_execution_id,
 )
 from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.coordination.schema import LifecycleCoordinatorRow, ImmutableCoordinatorRow
-from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
+from agent_comms.coordination.schema import ImmutableCoordinatorRow, LifecycleCoordinatorRow
 from agent_comms.coordination.tables.executions import ExecutionRecord
+from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.participants import Participants
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.messaging.envelope_claim_transitions import AssignmentBinding
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import SnapshotExclude, WireName, projected
 from agent_comms.nominal.field_codec import AssignmentId, MessageId, ThreadLookup
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,

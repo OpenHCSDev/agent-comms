@@ -7,19 +7,6 @@ from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.cli_bridges.delivery_outcome import Outcome
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.input_key import InputKey, InputKeyText, PublicInputKeyText
-import agent_comms.execution.input_origin as input_origin
-from agent_comms.execution.native_input_proof import NativeContextProof
-from agent_comms.execution.reported_turn import ReportedTurnState
-from agent_comms.execution.turn_context import ContextProvenanceSource
-from agent_comms.messaging.notification_progress import (
-    DeliveryProgress,
-    ConsumptionEvidence,
-    ShownToModelProgress,
-)
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
@@ -28,6 +15,21 @@ from python_introspect.nominal.field_codec import (
     WireRequired,
     boundary_decoder,
 )
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Unresolved
+from python_introspect.nominal.text_digest import TextDigest
+
+import agent_comms.execution.input_origin as input_origin
+from agent_comms.cli_bridges.delivery_outcome import Outcome
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.input_key import InputKey, InputKeyText, PublicInputKeyText
+from agent_comms.execution.native_input_proof import NativeContextProof
+from agent_comms.execution.reported_turn import ReportedTurnState
+from agent_comms.execution.turn_context import ContextProvenanceSource
+from agent_comms.messaging.notification_progress import (
+    ConsumptionEvidence,
+    DeliveryProgress,
+    ShownToModelProgress,
+)
 from agent_comms.nominal.field_codec import (
     GoalId,
     InputId,
@@ -35,8 +37,6 @@ from agent_comms.nominal.field_codec import (
     RootId,
     TurnId,
 )
-from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Unresolved
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity import GenerationCounter, ThreadIncarnation, TurnFence
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource

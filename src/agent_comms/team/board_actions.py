@@ -8,10 +8,11 @@ from pathlib import Path
 from typing import Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
 from python_introspect.nominal.field_codec import FrozenRecordMember, TaggedRecordMember
+
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.tool_result import ToolResult
+
 
 class BoardActionOffer(
     FrozenRecordMember,

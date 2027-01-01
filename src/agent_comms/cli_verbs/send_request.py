@@ -4,6 +4,9 @@ import builtins
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_verbs.declared_verb import DeclaredOptions
 from agent_comms.messaging.messages import (
@@ -14,9 +17,8 @@ from agent_comms.messaging.messages import (
     SendableRole,
 )
 from agent_comms.messaging.send_result import SendResult
-from python_introspect.nominal import field_codec
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence
+
 
 @dataclass(frozen=True, kw_only=True)
 class SendRequest(DeclaredOptions):

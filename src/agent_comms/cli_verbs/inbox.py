@@ -4,15 +4,16 @@ import json
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.reply_output import ReplyOutput
-from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.history_result import HistoryPageResult
 from agent_comms.messaging.message_reference import NewestUnreadStart
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
-from python_introspect.nominal.field_codec import Argument
 from agent_comms.registry.route_client import RouteClient
 
 

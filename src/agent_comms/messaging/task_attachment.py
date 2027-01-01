@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
@@ -25,7 +26,6 @@ from agent_comms.messaging.message_reads import MessageReferencesRead
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.messaging.task_callbacks import DeliveredContext, TeamObservation
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.storage.typed_table import TypedTable
 from agent_comms.ui_model.message_category import MessageCategory

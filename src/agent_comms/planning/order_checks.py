@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, PathText
 
 from agent_comms.execution.child_outcome import (
     CheckPrinted,
@@ -26,7 +27,6 @@ from agent_comms.execution.child_process import (
     SpawnedProcess,
 )
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio
-from python_introspect.nominal.field_codec import FieldCodec, PathText
 from agent_comms.projects.change_report import CitationProject
 from agent_comms.projects.checkouts import DetachedStart, ScratchCheckout
 from agent_comms.projects.git_errors import GitCommandError

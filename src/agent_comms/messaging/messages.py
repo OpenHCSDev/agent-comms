@@ -17,6 +17,20 @@ from typing import Annotated, ClassVar, Self, Type, cast, dataclass_transform, g
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    ExternalJsonShape,
+    FieldCodec,
+    InlineFieldPlan,
+    ValueDecoder,
+    WireExclude,
+    WireName,
+    WireOmitDefault,
+    WireOrder,
+    WireValue,
+    _member_decoders,
+    compile_decoder,
+    projected,
+)
 
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
@@ -64,20 +78,6 @@ from agent_comms.messaging.surface_provider import SurfaceReferences
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
 from agent_comms.nominal.compact_text import CompactText
-from python_introspect.nominal.field_codec import (
-    ExternalJsonShape,
-    FieldCodec,
-    InlineFieldPlan,
-    ValueDecoder,
-    WireExclude,
-    WireName,
-    WireOmitDefault,
-    WireOrder,
-    WireValue,
-    _member_decoders,
-    compile_decoder,
-    projected,
-)
 from agent_comms.nominal.field_codec import (
     ClaimId,
     MessageId,

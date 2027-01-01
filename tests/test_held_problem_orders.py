@@ -1,4 +1,5 @@
 from agent_comms.comms import wire
+
 """Problem ids select held orders through real teammate commands on copied state."""
 import json
 import shlex
@@ -7,20 +8,20 @@ from contextlib import chdir
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import GoalRefused
 from agent_comms.execution.owner_protocol import OwnerFailure, OwnerLine
 from agent_comms.installer.practice import PracticeCopy
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.goal_actions import (
     ClearGoalAction,
     SetGoalAction,
 )
-from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.goals import ProblemGoalOrder
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
+from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_runs import ApplicationOrderRun
 from agent_comms.planning.order_words import DeliveryReport
 from agent_comms.planning.orders import (

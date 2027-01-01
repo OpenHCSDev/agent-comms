@@ -9,10 +9,10 @@ import sys
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.claude_transcript import ClaudeJsonLines
 from agent_comms.execution.context_reading import ContextUsage
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.rule_probes import Probe
 from agent_comms.team.deal_delivery import EmptyDealDelivery, ReadSpan
 from agent_comms.team.pi_rule_gate import PiRedeal

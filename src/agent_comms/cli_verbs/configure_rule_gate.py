@@ -3,13 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Self
 
-from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_verbs.cli_verb import NamedCliCommand
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
+from agent_comms.cli_verbs.cli_verb import CliBus, NamedCliCommand
 from agent_comms.cli_verbs.rule_gate import RuleGateCommand, ThreadRuleGateConfiguredResult
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.messaging.channel_targets import SurroundingChannel
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.agent_settings import AgentSettings, setting_group
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.catalog_document import CatalogAccess

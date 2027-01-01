@@ -7,6 +7,7 @@ import threading
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import Comms
 from agent_comms.errors import UnregisteredThreadError
@@ -15,7 +16,6 @@ from agent_comms.messaging.channel_targets import (
     IncarnationPersonalChannelTarget,
     PersonalChannelTarget,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import SubagentThread
 from agent_comms.transport.background_runs import (

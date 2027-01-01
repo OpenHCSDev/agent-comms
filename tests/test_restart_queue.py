@@ -8,13 +8,14 @@ from contextlib import aclosing
 from dataclasses import replace
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 import agent_comms.execution.restart_queue as queue
 from agent_comms.cli_verbs.cli_command import TargetBatchResult
 from agent_comms.cli_verbs.restore_owner import RestoreOwnerCliCommand
 from agent_comms.cli_verbs.target_action import TargetActionCliCommand
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import RestartId
 from agent_comms.planning.goal_actions import BlockedGoalAction, SetGoalAction
 from agent_comms.projects.checkouts import Checkout

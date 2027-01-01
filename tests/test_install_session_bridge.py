@@ -1,8 +1,4 @@
 """Real session endpoint retirement; no live home, provider, or package mutation."""
-from agent_comms.cli_bridges.bridge_pause import SessionBridge
-
-
-
 import json
 import os
 import signal
@@ -17,6 +13,7 @@ from html import escape
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges import claude, hook_session
 from agent_comms.cli_bridges.bridge_pause import (
@@ -45,13 +42,12 @@ from agent_comms.cli_bridges.shared import (
 )
 from agent_comms.comms import wire
 from agent_comms.execution.child_process import SpawnedProcess
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.installer.refusals import UpgradeRefused
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityStore
 from agent_comms.registry.threads import ExternalThread

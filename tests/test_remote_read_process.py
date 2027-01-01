@@ -10,11 +10,11 @@ from multiprocessing.connection import Connection
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 from yarl import URL
 
 from agent_comms.execution.child_process import ForkedStart
 from agent_comms.execution.remote_core_process import ProcessRemoteCoreAccess, ProcessViewerEnd
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     BearerSecret,

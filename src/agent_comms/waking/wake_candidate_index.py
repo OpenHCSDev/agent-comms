@@ -6,10 +6,11 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import MalformedRecord
+
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.bus_source_page import CandidateQuery
-from python_introspect.nominal.field_codec import MalformedRecord
 from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.waking.errors import ProjectionUnavailableError
 from agent_comms.waking.wake_policy import WakePolicy

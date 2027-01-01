@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import ReloadRequired
@@ -14,11 +15,9 @@ from agent_comms.execution.transcript_sources import (
 )
 from agent_comms.messaging.bus_read import BusRead, UiRead
 from agent_comms.messaging.history_views import HistoryViews
-from agent_comms.messaging.notification_assignment import NotificationAssignment
-from agent_comms.messaging.notification_read import NotificationsRead, UnreadableNotificationsRead
-from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
 from agent_comms.messaging.message_notification import NotificationPass
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.notification_assignment import NotificationAssignment
 from agent_comms.messaging.notification_progress import (
     ActiveDelivery,
     DeliveryRank,
@@ -29,11 +28,13 @@ from agent_comms.messaging.notification_progress import (
     ShownToModelProgress,
     WaitingDelivery,
 )
+from agent_comms.messaging.notification_read import NotificationsRead, UnreadableNotificationsRead
 from agent_comms.messaging.notification_reads import (
     LiveNotificationRead,
     NotificationRead,
     RecordedNotificationRead,
 )
+from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
 from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.revision_views import (
     ActivityView,
@@ -46,7 +47,6 @@ from agent_comms.messaging.revision_views import (
     StatusView,
     StoresView,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import MessageId, OrderId
 from agent_comms.presentation import NoRevision, WireRevision
 from agent_comms.projects.checkouts import Checkout
@@ -61,6 +61,9 @@ from agent_comms.storage.file_observation import FileRevision, MissingFile
 from agent_comms.team.team_hud_records import TeammateDetail
 from agent_comms.transcript.transcript_wire import RecordedPageSource
 from agent_comms.transport.request import ToolRequest
+from agent_comms.transport.served_tools.served import (
+    ServedCommsMessageOutcomesTool as CommsMessageOutcomesTool,
+)
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tools.reads import (
     InputDeliveryRead,
@@ -68,7 +71,6 @@ from agent_comms.transport.tools.reads import (
     TranscriptPageRead,
 )
 from agent_comms.transport.tools.team_reads import TeammateRead
-from agent_comms.transport.served_tools.served import ServedCommsMessageOutcomesTool as CommsMessageOutcomesTool
 from agent_comms.ui_model.observation import (
     NotificationsObserved,
     ObserveNotifications,

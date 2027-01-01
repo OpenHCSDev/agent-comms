@@ -4,9 +4,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import RootCliCommand
-from agent_comms.cli_verbs.cli_result import CliResult
 from python_introspect.nominal.field_codec import Argument, PathText
+
+from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import RootCliCommand
 from agent_comms.storage.typed_table import (
     HeldBusFile,
     NoPractice,

@@ -7,13 +7,13 @@ from contextlib import aclosing
 from dataclasses import dataclass
 
 from aiohttp import ClientWebSocketResponse, WSMsgType
-
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.transport.terminal_wire import (
+    ResizeTerminalInput,
     TerminalGeometry,
     TerminalInputFrame,
     TerminalOutputFrame,
-    ResizeTerminalInput,
     WriteTerminalInput,
 )
 

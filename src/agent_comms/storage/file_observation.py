@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Self
 
-from agent_comms.execution.build_observation import FileIdentity, FileRevisionFields
 from python_introspect.nominal.field_codec import NullMember, RecordMember, SubclassUnion
+
+from agent_comms.execution.build_observation import FileIdentity, FileRevisionFields
 
 
 class FileObservation(SubclassUnion, affix=""):

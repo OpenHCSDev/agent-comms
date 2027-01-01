@@ -5,11 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import (
+    SnapshotExclude,
+    SnapshotName,
+    WireName,
+    boundary_decoder,
+    projected,
+)
+from python_introspect.nominal.lifecycle_capability import Active, Complete
+
 from agent_comms.coordination.attempt_states import SucceededAttempt, TerminalAttempt
 from agent_comms.coordination.errors import (
+    CoordinationError,
     IdentityConflict,
-    CoordinationError,
-    CoordinationError,
     RecoveryBlocked,
     StaleFence,
 )
@@ -36,15 +44,8 @@ from agent_comms.coordination.tables.executions import (
 from agent_comms.coordination.tables.publications import PublicationEvidence, PublicationIntents
 from agent_comms.coordination.tables.recovery import RecoveryAudit
 from agent_comms.coordination.tables.responses import ResponseObligation
-from python_introspect.nominal.field_codec import (
-    SnapshotExclude,
-    SnapshotName,
-    WireName,
-    boundary_decoder,
-    projected,
-)
 from agent_comms.nominal.field_codec import ThreadLookup
-from python_introspect.nominal.lifecycle_capability import Active, Complete
+
 
 @dataclass(frozen=True, slots=True)
 class RecoverySnapshot:

@@ -15,11 +15,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from acp.schema import SessionNotification
-
-from agent_comms.execution.acp_extension import decode_updates
 from python_introspect.nominal.async_types import UnitTask
-from agent_comms.coordination.work import CoordinationWork
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
 from agent_comms.coordination.errors import Refused
+from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.acp_extension import decode_updates
 from agent_comms.execution.acp_questions import AcpQuestionAsker
 from agent_comms.execution.owner_protocol import (
     IncompatibleOwnerError,
@@ -30,7 +31,6 @@ from agent_comms.execution.owner_protocol import (
     UnannouncedOwner,
 )
 from agent_comms.execution.session_updates import encode_updates
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.owner_connection import (

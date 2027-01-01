@@ -17,8 +17,6 @@ from typing import ClassVar, cast
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
-
-from agent_comms.errors import MissingSourceLine
 from python_introspect.nominal.field_codec import (
     MalformedRecord,
     NullMember,
@@ -26,6 +24,8 @@ from python_introspect.nominal.field_codec import (
     SubclassUnion,
     WireValue,
 )
+
+from agent_comms.errors import MissingSourceLine
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo

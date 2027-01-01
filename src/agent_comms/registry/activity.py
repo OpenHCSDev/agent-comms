@@ -14,8 +14,6 @@ from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
-
-from agent_comms.errors import RelationViolationError
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
@@ -24,6 +22,8 @@ from python_introspect.nominal.field_codec import (
     WireRequired,
     projected,
 )
+
+from agent_comms.errors import RelationViolationError
 from agent_comms.nominal.field_codec import ArtifactExclude
 from agent_comms.registry.thread_identity import OwnerIdentity
 from agent_comms.registry.thread_owned_state import RenamesThreadState

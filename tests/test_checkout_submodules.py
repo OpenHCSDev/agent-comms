@@ -8,12 +8,12 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 import fixture_git
 from agent_comms.cli_support.checkout_grant import OrderCheckoutGrant
 from agent_comms.comms import wire
 from agent_comms.messaging.bus import Bus
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_checks import OrderCheck
@@ -33,8 +33,8 @@ from agent_comms.projects.checkouts import (
     NewBranchStart,
     ScratchCheckout,
 )
-from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.git_errors import GitCommandError
+from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.registry_document import RegisteredTeamProject

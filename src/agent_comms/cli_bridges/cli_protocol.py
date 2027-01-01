@@ -20,18 +20,18 @@ from pydantic import (
     model_validator,
 )
 from pydantic_core import CoreSchema
-from typing_extensions import TypeForm
-
-from agent_comms.cli_verbs.reply_output import PrintedReply
-from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
-from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.errors import RelationViolationError, UnexposedToolError
 from python_introspect.nominal.field_codec import (
     DeclaredError,
     DeclaredErrorRecord,
     ErrorRecorder,
     TimestampText,
 )
+from typing_extensions import TypeForm
+
+from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
+from agent_comms.cli_verbs.reply_output import PrintedReply
+from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.errors import RelationViolationError, UnexposedToolError
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
 from agent_comms.storage.recorded_time import UnrecordedTimeError
 

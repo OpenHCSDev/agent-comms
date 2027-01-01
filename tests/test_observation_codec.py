@@ -1,6 +1,12 @@
 """Whole observation messages round-trip through FieldCodec, as a connector carries them."""
 
 import pytest
+from python_introspect.nominal.field_codec import (
+    ErrorRecord,
+    FieldCodec,
+    MalformedRecord,
+    ReportedError,
+)
 
 from agent_comms.coordination.errors import (
     DeferredRead,
@@ -12,12 +18,6 @@ from agent_comms.coordination.errors import (
     TranscriptChanged,
 )
 from agent_comms.errors import GoalRefused, RouteChangedError
-from python_introspect.nominal.field_codec import (
-    ErrorRecord,
-    FieldCodec,
-    MalformedRecord,
-    ReportedError,
-)
 from agent_comms.planning.goals import (
     GoalChangedError,
     GoalConsentRequired,

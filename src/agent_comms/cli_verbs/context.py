@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
-from typing import Self
 import asyncio
 from collections.abc import Iterator
-from typing import Annotated
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from dataclasses import dataclass
+from typing import Annotated, Self
+
+from python_introspect.nominal.field_codec import Argument, FieldCodec
+
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.context_provenance import Provenance, Sha256Digest
 from agent_comms.execution.context_store import LATEST_CONTEXT, ContextManifestCursor
@@ -21,7 +23,6 @@ from agent_comms.execution.turn_context import (
     ProviderContext,
     TurnContext,
 )
-from python_introspect.nominal.field_codec import Argument, FieldCodec
 from agent_comms.transport.owner_connection import OwnerConnection, socket_path
 
 

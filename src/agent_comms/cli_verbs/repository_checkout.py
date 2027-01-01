@@ -4,9 +4,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_verbs.checkout import CheckoutCliCommand
 from python_introspect.nominal.field_codec import Argument
+
+from agent_comms.cli_verbs.checkout import CheckoutCliCommand
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.projects.checkout_allocations import RepositoryCheckoutAllocation, StorageRule
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName

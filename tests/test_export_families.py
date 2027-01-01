@@ -5,6 +5,7 @@ from itertools import product
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.messaging.exporting import (
     ChannelScope,
@@ -20,7 +21,6 @@ from agent_comms.messaging.exporting import (
     WireTranscriptExporter,
 )
 from agent_comms.messaging.messages import InfoKind, Message
-from python_introspect.nominal.field_codec import FieldCodec
 
 FIXTURES = Path(__file__).parent / "fixtures" / "wire_exports"
 

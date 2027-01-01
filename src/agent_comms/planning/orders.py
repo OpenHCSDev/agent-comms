@@ -23,39 +23,6 @@ from types import MappingProxyType, get_original_bases
 from typing import Annotated, ClassVar, Self, cast, get_args, get_origin
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.coordination.session import NativeCapture
-from agent_comms.errors import MissingSourceLine, TodoError
-from agent_comms.execution.child_outcome import OrderCheckFailedError
-from agent_comms.projects.checkout_allocations import CheckoutAllocation, StorageRule
-from agent_comms.projects.commit_graph import (
-    CommitFilter,
-    EveryCommit,
-)
-from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
-from agent_comms.registry.workspace_settings import TeamBoardSettings
-from agent_comms.execution.child_process import ChildResult
-from agent_comms.installer.build_identity import (
-    ApplicationTarget,
-    RuntimeApplicationTarget,
-    BuildIdentity,
-    CommitInstallation,
-    InstalledBuild,
-    RecordedBuildIdentity,
-    UnrecordedBuildIdentity,
-)
-from agent_comms.messaging.bus import BusReader
-from agent_comms.messaging.bus_publication import AgentOrigin
-from agent_comms.messaging.channel_targets import (
-    CommandTarget,
-    CommsTag,
-    IncarnationThreadTarget,
-    NamedTarget,
-)
-from agent_comms.messaging.message_directions import DirectiveWriter
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.messaging.live_bus import LivePublishedBus
 from python_introspect.nominal.field_codec import (
     DefaultNonNull,
     Description,
@@ -72,6 +39,33 @@ from python_introspect.nominal.field_codec import (
     WireTransient,
     boundary_decoder,
 )
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Pending
+
+from agent_comms.coordination.session import NativeCapture
+from agent_comms.errors import MissingSourceLine, TodoError
+from agent_comms.execution.child_outcome import OrderCheckFailedError
+from agent_comms.execution.child_process import ChildResult
+from agent_comms.installer.build_identity import (
+    ApplicationTarget,
+    BuildIdentity,
+    CommitInstallation,
+    InstalledBuild,
+    RecordedBuildIdentity,
+    RuntimeApplicationTarget,
+    UnrecordedBuildIdentity,
+)
+from agent_comms.messaging.bus import BusReader
+from agent_comms.messaging.bus_publication import AgentOrigin
+from agent_comms.messaging.channel_targets import (
+    CommandTarget,
+    CommsTag,
+    IncarnationThreadTarget,
+    NamedTarget,
+)
+from agent_comms.messaging.live_bus import LivePublishedBus
+from agent_comms.messaging.message_directions import DirectiveWriter
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.nominal.field_codec import (
     GoalId,
     HuntId,
@@ -80,7 +74,6 @@ from agent_comms.nominal.field_codec import (
     ThreadLookup,
     ToolCallId,
 )
-from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Pending
 from agent_comms.planning.command import Command
 from agent_comms.planning.delivery_evidence import (
     SOURCE_READ_FAILURES,
@@ -98,14 +91,13 @@ from agent_comms.planning.order_checks import CheckedCommit, OrderCheck, Project
 from agent_comms.planning.order_phase import OrderPhase, UnplannedPhase
 from agent_comms.planning.order_runs import ApplicationOrderRun, NonInstalledRunCompletion, OrderRun
 from agent_comms.planning.order_story import ProblemStory, StoryEvent, StoryLine, StorySource
-from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.planning.order_words import (
-    require_directive_text,
     GrowthReason,
     OrderCorrectionReason,
     PlainText,
     StrikeReason,
     VerdictReason,
+    require_directive_text,
 )
 from agent_comms.planning.owner_requests import (
     OpenRequestState,
@@ -126,7 +118,12 @@ from agent_comms.planning.problem_findings import (
     UnlocatedProblemFinding,
 )
 from agent_comms.planning.problem_number import ProblemNumber
-from agent_comms.planning.progress_claims import MergedClaim, ProblemScope, ProgressClaim, WorkingClaim
+from agent_comms.planning.progress_claims import (
+    MergedClaim,
+    ProblemScope,
+    ProgressClaim,
+    WorkingClaim,
+)
 from agent_comms.planning.progress_readings import (
     DistanceReading,
     DistanceReadings,
@@ -139,7 +136,6 @@ from agent_comms.planning.pull_requests import (
     ClosedPullRequestTime,
     ConflictMergeBlock,
     DeliveryMerge,
-    PullRequestUpdated,
     FailedCheckMergeBlock,
     MainDeliveryMerge,
     MergeBlock,
@@ -151,6 +147,7 @@ from agent_comms.planning.pull_requests import (
     PullRequestCommit,
     PullRequestHeadRevision,
     PullRequestLink,
+    PullRequestUpdated,
     PullRequestUpdatePage,
     RefusedCarryMergeBlock,
     UnmergedDeliveryMerge,
@@ -164,6 +161,7 @@ from agent_comms.planning.todo_refusals import (
     TeammateOccupied,
     TodoStoreUnwritable,
 )
+from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.projects.change_report import (
     CitationProject,
     CitedRevisions,
@@ -179,15 +177,20 @@ from agent_comms.projects.change_report import (
     SourceText,
     WorkingTree,
 )
+from agent_comms.projects.checkout_allocations import CheckoutAllocation, StorageRule
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_history import (
-    CommitsNaming,
-    RepositoryReads,
+from agent_comms.projects.commit_graph import (
+    CommitFilter,
+    EveryCommit,
 )
 from agent_comms.projects.git_errors import (
     FailedGitCommand,
     SourceReadFailure,
     UnavailableCommitError,
+)
+from agent_comms.projects.git_history import (
+    CommitsNaming,
+    RepositoryReads,
 )
 from agent_comms.projects.head_review import (
     AcceptedHeadReview,
@@ -207,8 +210,6 @@ from agent_comms.projects.remote_transport import RemoteTransportAuthority, SshT
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, Slop
-from agent_comms.transcript.transcript_events import OrderCall, TurnDigest
-from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.projects.work_branches import (
     BranchComparison,
     BranchDifference,
@@ -217,6 +218,7 @@ from agent_comms.projects.work_branches import (
     WorkBranchError,
     WorkBranches,
 )
+from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot, TeamProject
 from agent_comms.registry.registry_store import RegistryStore
@@ -226,6 +228,7 @@ from agent_comms.registry.thread_identity import (
     ThreadIncarnation,
 )
 from agent_comms.registry.threads import Thread
+from agent_comms.registry.workspace_settings import TeamBoardSettings
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from agent_comms.storage.typed_table import (
     CapturedRows,
@@ -246,6 +249,8 @@ from agent_comms.storage.typed_table import (
     TypedTable,
 )
 from agent_comms.team.rule_file import RuleFile
+from agent_comms.transcript.transcript_events import OrderCall, TurnDigest
+from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 

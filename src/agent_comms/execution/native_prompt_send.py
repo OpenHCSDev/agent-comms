@@ -20,6 +20,7 @@ from contextlib import AbstractContextManager, ExitStack
 from typing import TYPE_CHECKING
 
 from python_introspect.nominal.async_types import UnitFuture
+
 from agent_comms.cli_bridges.fd_readiness import ready
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.errors import RelationViolationError

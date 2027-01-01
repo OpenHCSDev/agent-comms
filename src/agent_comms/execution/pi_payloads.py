@@ -15,11 +15,29 @@ from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    ExternalNull,
+    ExternalNullMember,
+    ExternalWireValue,
+    FieldCodec,
+    MalformedRecord,
+    SingleExternalMember,
+    SingleFieldValue,
+    TextRepresentation,
+    WireName,
+    WireNullDefault,
+    WireOmitDefault,
+    WireRequired,
+    WireValue,
+)
+from python_introspect.nominal.lifecycle_capability import Successful
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.execution import agent_events as events
 from agent_comms.execution.acp_failure import ExhaustedRetry, RecoveredRetry
 from agent_comms.execution.agent_backend import BackendQueryResponse
 from agent_comms.execution.agent_event import AgentEvent
+from agent_comms.execution.context_provenance import PreviewProvenance, Provenance
 from agent_comms.execution.failure_source import FailureSource
 from agent_comms.execution.native_input_proof import NativeIntegerBounds
 from agent_comms.execution.native_output import AssistantOutput, NativeOutputScope, ToolOutput
@@ -62,14 +80,32 @@ from agent_comms.execution.pi_wire import (
 )
 from agent_comms.execution.provider_records import (
     CodedProviderDiagnosticError as CodedProviderDiagnosticError,
+)
+from agent_comms.execution.provider_records import (
     CodelessProviderDiagnosticError as CodelessProviderDiagnosticError,
+)
+from agent_comms.execution.provider_records import (
     ImageContent as ImageContent,
+)
+from agent_comms.execution.provider_records import (
     PiContent as PiContent,
+)
+from agent_comms.execution.provider_records import (
     ProviderDiagnosticError as ProviderDiagnosticError,
+)
+from agent_comms.execution.provider_records import (
     ReportedText as ReportedText,
+)
+from agent_comms.execution.provider_records import (
     TextContent as TextContent,
+)
+from agent_comms.execution.provider_records import (
     ThinkingContent as ThinkingContent,
+)
+from agent_comms.execution.provider_records import (
     ToolCallContent as ToolCallContent,
+)
+from agent_comms.execution.provider_records import (
     UnknownContent as UnknownContent,
 )
 from agent_comms.execution.runtime_observations import AgentInfo, NativeSessionPathObservation
@@ -79,7 +115,6 @@ from agent_comms.execution.transcript_routes import (
     SentTextDigest,
     TranscriptProjection,
 )
-from agent_comms.execution.context_provenance import PreviewProvenance, Provenance
 from agent_comms.execution.turn_context import (
     ContextTurn,
     MeasuredNativeSegment,
@@ -97,33 +132,16 @@ from agent_comms.execution.turn_failure_reads import TerminalOutputRead
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.execution.turn_item import CompactionChargeId, ProviderResponseId, UsageChargeId
 from agent_comms.execution.turn_phase import FailedPhase, TurnPhase
-from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.published_message import MessagePublished
-from python_introspect.nominal.text_digest import TextDigest
-from agent_comms.transcript.transcript_events import SpokenTextWire
-from python_introspect.nominal.field_codec import (
-    ExternalNull,
-    ExternalNullMember,
-    ExternalWireValue,
-    FieldCodec,
-    MalformedRecord,
-    SingleExternalMember,
-    SingleFieldValue,
-    TextRepresentation,
-    WireName,
-    WireNullDefault,
-    WireOmitDefault,
-    WireRequired,
-    WireValue,
-)
+from agent_comms.messaging.routing import Routing
 from agent_comms.nominal.field_codec import InputId, ToolCallId
-from python_introspect.nominal.lifecycle_capability import Successful
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.storage.recorded_time import EventMilliseconds, EventTime, UnrecordedEventTime
 from agent_comms.transcript.transcript_events import (
     NoticeTranscript,
+    SpokenTextWire,
     ToolEndTranscript,
     TranscriptEvent,
 )

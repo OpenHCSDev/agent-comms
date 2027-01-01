@@ -14,6 +14,14 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, Self
 
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    FieldRepresentation,
+    JsonValue,
+    MalformedRecord,
+    TaggedRecordMember,
+)
+
 from agent_comms.coordination.errors import DMScopeChanged, HistoricalSourceChanged
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.transcript_routes import TranscriptRoutes
@@ -37,13 +45,6 @@ from agent_comms.messaging.page_traversal import HistoryCursor, HistorySourceKey
 from agent_comms.messaging.read_basis import DisplayBasis, SelectedDisplay, SourceDisplayIdentity
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from python_introspect.nominal.field_codec import (
-    FieldCodec,
-    FieldRepresentation,
-    JsonValue,
-    MalformedRecord,
-    TaggedRecordMember,
-)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration

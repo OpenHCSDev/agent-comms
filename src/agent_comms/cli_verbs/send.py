@@ -3,11 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_support.command_mixins import PublishingCliCommand
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_verbs.send_request import SendRequest
 from agent_comms.messaging.send_result import MessageSentResult
-from python_introspect.nominal.field_codec import Argument
 
 
 @dataclass(frozen=True, kw_only=True)

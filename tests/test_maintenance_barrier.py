@@ -30,6 +30,8 @@ import os
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Executing, Pending
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
@@ -39,9 +41,7 @@ from agent_comms.execution.turn_item import (
     NativeItemId,
     NativeTurnId,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId, TurnId
-from python_introspect.nominal.lifecycle_capability import Executing, Pending
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.threads import NativeThread

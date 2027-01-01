@@ -7,11 +7,11 @@ from dataclasses import dataclass, replace
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredOrder
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, boundary_decoder
 
 from agent_comms.messaging.assignment_notice import AssignmentNotice
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_send_reads import PublishedMessageRead
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, boundary_decoder
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.registry.thread_presentation import (
     ThreadPresentationStatus,

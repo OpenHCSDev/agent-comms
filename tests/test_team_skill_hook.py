@@ -12,17 +12,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
-from agent_comms.cli_bridges.hook_requests import StopHook
 from agent_comms.cli_bridges.hook_forks import SubagentHook
 from agent_comms.cli_bridges.hook_read_gate import GatedCall, MonitorInput, TranscriptWords
 from agent_comms.cli_bridges.hook_requests import (
     PrimeRequest,
+    ReminderCall,
     ReminderRequest,
     ResidentHookOutput,
     SkillRequest,
+    StopHook,
 )
-from agent_comms.cli_bridges.hook_requests import ReminderCall
 from agent_comms.cli_bridges.session_watch import DeafWatch, WatchClaim
 from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
@@ -30,22 +32,20 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.coordination.tables.board_delivery import ReaderBoardDelivery
 from agent_comms.messaging.channel_targets import TeammatesTag
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import OrderId
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.orders import (
-    StoredHeadReview,
     ProgressRead,
     ReviewedHeadVerdict,
+    StoredHeadReview,
 )
-from agent_comms.planning.plan_phases import BusWriterPhase
+from agent_comms.planning.plan_phases import BusWriterPhase, SpinningTeammate
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.head_review import PullRequestHead
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.head_review import PullRequestHead
-from agent_comms.projects.work_branches import SharedCommitBase
 from agent_comms.projects.rule_probes import Probe
+from agent_comms.projects.work_branches import SharedCommitBase
 from agent_comms.registry.heartbeat_delivery import OffHeartbeatDelivery
 from agent_comms.registry.registry_document import RegisteredTeamProject
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
@@ -63,23 +63,11 @@ from agent_comms.task_attachments.team_pings import (
     TeamPings,
     TeamUpdate,
 )
+from agent_comms.team.deal_delivery import ReadSpan
 from agent_comms.team.heartbeat_subjects import TeamHistory, TeammateSubject
 from agent_comms.team.package import TeamPackage
 from agent_comms.team.pattern_sources import PostmortemFailure
-from agent_comms.team.rule_deal_audit import (
-    AuditDue,
-    OwnerWordsAnswer,
-    SessionAudit,
-)
-from agent_comms.team.team_hud import (
-    CodexUsage,
-    TeamBoardPublicationStore,
-    TeamHud,
-    TeamPlan,
-    UnreadableUsage,
-)
-from agent_comms.team.team_hud import OverloadDegradation
-from agent_comms.team.deal_delivery import ReadSpan
+from agent_comms.team.publication_rules import ClosedUnmergedPullRequest
 from agent_comms.team.rule_deal import (
     CompactedDeal,
     OffDealMode,
@@ -91,16 +79,27 @@ from agent_comms.team.rule_deal import (
     StartupDealMode,
     UnstampedCompactionDeal,
 )
+from agent_comms.team.rule_deal_audit import (
+    AuditDue,
+    OwnerWordsAnswer,
+    SessionAudit,
+)
 from agent_comms.team.rule_file import RuleFile
-from agent_comms.planning.plan_phases import SpinningTeammate
 from agent_comms.team.standing import PlanIdle
-from agent_comms.team.publication_rules import ClosedUnmergedPullRequest
 from agent_comms.team.standing_rules import (
     DeliveredHeadReview,
     DirectiveUnacted,
     OrderlessUnreviewedHead,
     RetiredStandingRule,
     ReviewTimerUp,
+)
+from agent_comms.team.team_hud import (
+    CodexUsage,
+    OverloadDegradation,
+    TeamBoardPublicationStore,
+    TeamHud,
+    TeamPlan,
+    UnreadableUsage,
 )
 from agent_comms.transport.connector import CommsSendTool
 from agent_comms.transport.mcp_wire import AnsweredCall

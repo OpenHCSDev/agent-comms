@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from typing import ClassVar, TextIO
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.nominal.compact_text import CompactText
-from python_introspect.nominal.field_codec import FieldCodec
 
 
 class PrintedReply(CompactText, ABC):

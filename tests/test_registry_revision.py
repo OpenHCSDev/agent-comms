@@ -5,23 +5,23 @@ from contextlib import closing
 from unittest.mock import patch
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.errors import RelationViolationError
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.presence import PresenceChange, PresenceRows
 from agent_comms.registry.registration import Registration
-from agent_comms.registry.registry_document import RegistryDocument
+from agent_comms.registry.registry_document import (
+    InvalidRegistryDocument,
+    RegistryDocument,
+    StoredThreadRow,
+    ThreadRows,
+)
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.registry_tables import EditTables, RegistryRowStore, RegistryThreads
 from agent_comms.registry.thread_creation import CreationIdentityCollisionError
 from agent_comms.registry.thread_identity import UserThreadRole
-from agent_comms.registry.registry_document import (
-    InvalidRegistryDocument,
-    StoredThreadRow,
-    ThreadRows,
-)
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.thread_text import GivenThreadText
 from agent_comms.registry.threads import NativeThread, Thread

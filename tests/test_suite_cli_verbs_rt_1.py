@@ -1,42 +1,88 @@
 """Consolidated cli_verbs behavioral regression suite (5 modules, 22 tests)."""
 
-from pathlib import Path
-import pytest
-from agent_comms.cli_verbs.cli_command import OneTarget, TargetBatch, TargetCommand
-from agent_comms.cli_verbs.fork import ForkCliCommand
-from agent_comms.cli_verbs.pin_thread import PinThreadCliCommand
-from agent_comms.cli_verbs.start import StartCliCommand
-from agent_comms.cli_verbs.stop import StopCliCommand
-from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.projects.checkouts import Checkout
 import asyncio
+import json
+import socket
 from dataclasses import dataclass, field, replace
-from agent_comms.execution.config_options import ServiceTierConfigOption
-from agent_comms.registry.threads import ShellAuthority
+from pathlib import Path
+
+import pytest
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    SingleFieldValue,
+    compile_decoder,
+)
+
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
+from agent_comms.cli_verbs.channel_activity import ChannelActivityCliCommand
 from agent_comms.cli_verbs.cli_command import (
     OneTarget,
+    PreparedTargetAction,
+    TargetAction,
     TargetActionCommand,
     TargetBatch,
     TargetBatchResult,
     TargetCommand,
     TargetCompleted,
+    TargetEdit,
     TargetFailed,
+    TargetSelection,
 )
-from agent_comms.cli_verbs.cli_commands import ThreadStoppedResult
-from agent_comms.cli_verbs.cli_result import ResultShower
+from agent_comms.cli_verbs.cli_commands import (
+    TagRenamedResult,
+    TargetReadResult,
+    ThreadArchivedResult,
+    ThreadPinnedResult,
+    ThreadStoppedResult,
+    ThreadTagsResult,
+    ViewDeletedResult,
+)
+from agent_comms.cli_verbs.cli_result import ResultShower, TargetEditResult
+from agent_comms.cli_verbs.configure import ConfigureCliCommand
+from agent_comms.cli_verbs.fork import ForkCliCommand
 from agent_comms.cli_verbs.new import NewThreadCliCommand
+from agent_comms.cli_verbs.pin_channel import PinChannelCliCommand
+from agent_comms.cli_verbs.pin_thread import PinThreadCliCommand
 from agent_comms.cli_verbs.queue_restart import QueueRestartCliCommand
+from agent_comms.cli_verbs.read_target import ReadTargetCliCommand
 from agent_comms.cli_verbs.restart import RestartCliCommand
-from agent_comms.execution.pi_vocabulary import ServiceTier
+from agent_comms.cli_verbs.start import StartCliCommand
+from agent_comms.cli_verbs.stop import StopCliCommand
+from agent_comms.cli_verbs.target_fields import ChoiceTargetField
+from agent_comms.comms import wire
+from agent_comms.execution.config_option import CatalogOffer
+from agent_comms.execution.config_options import (
+    ModelConfigOption,
+    ServiceTierConfigOption,
+    ThinkingLevelConfigOption,
+)
+from agent_comms.execution.owner_lifecycle import OwnerStartResult
+from agent_comms.execution.pi_vocabulary import (
+    HighThinkingLevel,
+    NoThinkingOverride,
+    ServiceTier,
+    ThinkingLevelField,
+)
+from agent_comms.execution.runtime_observations import AgentInfo
+from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.messaging.channel_targets import (
+    ChannelSelection,
     CommandTarget,
     IncarnationThreadTarget,
-    ProjectTarget, UnregisteredThreadError,
+    NoChannel,
+    OneChannel,
+    PerTargetChannels,
+    ProjectTarget,
+    SurroundingChannel,
+    UnregisteredThreadError,
 )
-from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.messaging.channels import Channel
+from agent_comms.messaging.notification_reads import LiveNotificationRead
+from agent_comms.messaging.tag_edits import TagChangeResult
 from agent_comms.projects.checkouts import Checkout, LaunchCheckout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.registry.thread_model import CliInboxThreadModel, DeclaredModel, UndeclaredModel
 from agent_comms.registry.thread_settings import ThreadSettings
 from agent_comms.registry.thread_status import (
     ArchivedThreadStatus,
@@ -44,16 +90,21 @@ from agent_comms.registry.thread_status import (
     StoppedThreadStatus,
     ThreadStatus,
 )
-from agent_comms.registry.threads import NativeThread
-import socket
-from agent_comms.cli_verbs.configure import ConfigureCliCommand
-from agent_comms.cli_verbs.target_fields import ChoiceTargetField
-from agent_comms.execution.config_options import ModelConfigOption, ThinkingLevelConfigOption
-from agent_comms.installer.model_listing import CatalogChoice
-from agent_comms.execution.runtime_observations import AgentInfo
-from agent_comms.registry.thread_model import CliInboxThreadModel, DeclaredModel, UndeclaredModel
-from agent_comms.registry.threads import ChosenModel, CliInboxModelChoice, ExternalThread, ForkThread, NativeThread
-from agent_comms.transport.tools.sidebar import CommsPrepareTargetActionTool, CommsTargetActionsTool
+from agent_comms.registry.threads import (
+    ChosenModel,
+    CliInboxModelChoice,
+    ExternalThread,
+    ForkThread,
+    NativeThread,
+    ShellAuthority,
+    Thread,
+)
+from agent_comms.transport.tools.sidebar import (
+    CommsPrepareTargetActionTool,
+    CommsTargetActionsTool,
+    CommsTargetEditTool,
+    TargetActionsRead,
+)
 from agent_comms.ui_model.observation import (
     CoreReadAnswered,
     CoreReadOperation,
@@ -64,62 +115,8 @@ from agent_comms.ui_model.observation_service import (
     ObservationService,
     ServiceEnd,
 )
-from agent_comms.messaging.notification_reads import LiveNotificationRead
 from conftest import ui_core_read
 from observation_pass_fixture import watched_pass
-import json
-from dataclasses import dataclass
-from agent_comms.cli_verbs.cli_command import TargetAction
-from agent_comms.execution.pi_vocabulary import (
-    HighThinkingLevel,
-    NoThinkingOverride,
-    ThinkingLevelField,
-)
-from python_introspect.nominal.field_codec import FieldCodec, SingleFieldValue, compile_decoder
-from agent_comms.registry.thread_model import UndeclaredModel
-from agent_comms.registry.threads import ExternalThread, Thread
-from agent_comms.cli_verbs.cli_commands import (
-    TagRenamedResult,
-    TargetReadResult,
-    ThreadArchivedResult,
-    ThreadPinnedResult,
-    ThreadStoppedResult,
-    ThreadTagsResult,
-    ViewDeletedResult,
-)
-from agent_comms.cli_verbs.cli_result import TargetEditResult
-from agent_comms.cli_verbs.read_target import ReadTargetCliCommand
-from agent_comms.comms import wire
-from agent_comms.execution.config_option import CatalogOffer
-from agent_comms.execution.owner_lifecycle import OwnerStartResult
-from agent_comms.messaging.tag_edits import TagChangeResult
-from agent_comms.messaging.channels import Channel
-from agent_comms.transport.tools.sidebar import (
-    CommsPrepareTargetActionTool,
-    CommsTargetActionsTool,
-    CommsTargetEditTool,
-    TargetActionsRead,
-)
-from agent_comms.cli_verbs.channel_activity import ChannelActivityCliCommand
-from agent_comms.cli_verbs.cli_command import (
-    PreparedTargetAction,
-    TargetAction,
-    TargetActionCommand,
-    TargetBatchResult,
-    TargetEdit,
-    TargetSelection,
-)
-from agent_comms.cli_verbs.pin_channel import PinChannelCliCommand
-from agent_comms.messaging.channel_targets import (
-    ChannelSelection,
-    CommandTarget,
-    NoChannel,
-    OneChannel,
-    PerTargetChannels,
-    SurroundingChannel,
-)
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
-
 
 # --- test_cli_selection.py ---
 

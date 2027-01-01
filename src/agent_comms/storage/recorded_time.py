@@ -9,8 +9,6 @@ from math import isfinite
 from typing import ClassVar, Never
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from python_introspect.nominal.json_schema import JsonNumber
 from python_introspect.nominal.field_codec import (
     AcceptsNull,
     DisclosedRecord,
@@ -19,6 +17,7 @@ from python_introspect.nominal.field_codec import (
     NullMember,
     boundary_decoder,
 )
+from python_introspect.nominal.json_schema import JsonNumber
 
 
 class Timestamped:

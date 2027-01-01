@@ -11,18 +11,19 @@ from pathlib import Path
 from sqlite3 import Connection
 from typing import Annotated, ClassVar
 
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.pi_wire import PiOmitted, ReportedInputId
-from agent_comms.execution.turn_item import FreshNativeId
-from agent_comms.messaging.routing import NoTurnRouting, Routing, TurnRouting
 from python_introspect.nominal.field_codec import (
     NominalSpelling,
     NominalText,
     NullMember,
     SingleFieldValue,
 )
-from agent_comms.nominal.field_codec import InputId
 from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.pi_wire import PiOmitted, ReportedInputId
+from agent_comms.execution.turn_item import FreshNativeId
+from agent_comms.messaging.routing import NoTurnRouting, Routing, TurnRouting
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.storage.file_observation import FileObservation, FileRevision
 from agent_comms.storage.locked_store import ClosableResource
 from agent_comms.storage.typed_table import (
@@ -33,10 +34,6 @@ from agent_comms.storage.typed_table import (
     WithoutRowid,
 )
 from agent_comms.transcript.transcript_events import ContextTranscript, TranscriptEvent
-
-
-
-
 
 
 class ProjectedUserMessage[Part](ABC):

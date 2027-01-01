@@ -8,8 +8,8 @@ from copyreg import __newobj__
 from typing import ClassVar, Never, Self
 
 from pydantic import JsonValue
-
 from python_introspect.nominal.field_codec import DeclaredError, FieldCodec, ReportedError
+
 from agent_comms_hooks import CoreCallFailed
 
 

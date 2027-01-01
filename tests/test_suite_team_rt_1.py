@@ -1,9 +1,28 @@
 """Consolidated team behavioral regression suite (4 modules, 11 tests)."""
 
 import sys
+from contextlib import nullcontext
 from dataclasses import replace
+
+import pytest
+
+from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetAction
+from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
 from agent_comms.comms import wire
+from agent_comms.coordination.service_passes import BoardUnavailable
+from agent_comms.execution import agent_events as events
+from agent_comms.execution.context_reading import ContextUsage
+from agent_comms.execution.pi_counts import ReportedCount
+from agent_comms.nominal.compact_text import FieldCodec
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.rule_probes import (
+    HuntProbe,
+    NoEditsHuntProbe,
+    Probe,
+    ProbeContext,
+)
+from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.team_pings import (
@@ -12,23 +31,9 @@ from agent_comms.task_attachments.team_pings import (
     TeamPings,
     TeamUpdateNotice,
 )
-from agent_comms.team.heartbeat_subjects import TeamHistory
-from agent_comms.team.standing import TeamDeaf
-from agent_comms.team.team_service import OwedHeartbeat, UnownedHeartbeat
-from contextlib import nullcontext
-import pytest
-from agent_comms.execution import agent_events as events
-from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetAction
-from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
-from agent_comms.execution.context_reading import ContextUsage
-from agent_comms.execution.pi_counts import ReportedCount
-from agent_comms.nominal.field_codec import ToolCallId
-from agent_comms.nominal.compact_text import FieldCodec
-from agent_comms.projects.rule_probes import (
-    HuntProbe, NoEditsHuntProbe, Probe, ProbeContext,
-)
-from agent_comms.team.pi_rule_gate import PiRedeal, RulesUnread
 from agent_comms.team.deal_delivery import EmptyDealDelivery
+from agent_comms.team.heartbeat_subjects import TeamHistory
+from agent_comms.team.pi_rule_gate import PiRedeal, RulesUnread
 from agent_comms.team.rule_deal import (
     FullDealMode,
     OffDealMode,
@@ -36,15 +41,14 @@ from agent_comms.team.rule_deal import (
     RequiredRuleCheckPolicy,
     RuleGateSettings,
 )
-from agent_comms.transport.native_tools import NativeToolDeclaration, ReadTool
-from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.served_tools.orders import ServedCommsEmergencyReleaseTool
-from conftest import answer_deal
-from agent_comms.coordination.service_passes import BoardUnavailable
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.team.standing import TeamDeaf
 from agent_comms.team.team_board_selection import NamedTeamBoards
 from agent_comms.team.team_hud import TeamBoardPublicationStore
-
+from agent_comms.team.team_service import OwedHeartbeat, UnownedHeartbeat
+from agent_comms.transport.native_tools import NativeToolDeclaration, ReadTool
+from agent_comms.transport.served_tools.orders import ServedCommsEmergencyReleaseTool
+from agent_comms.transport.tool_caller import ThreadCaller
+from conftest import answer_deal
 
 # --- test_board_ages.py ---
 

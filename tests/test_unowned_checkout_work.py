@@ -11,19 +11,19 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.errors import TodoError
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_item import (
     NativeItemId,
     NativeTurnId,
 )
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.messaging.bus import Bus
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.order_checks import OrderCheck
 from agent_comms.planning.order_runs import MechanicalOrderRun
@@ -63,8 +63,8 @@ from agent_comms.team.team_heartbeat import (
     TeamHeartbeat,
     TeamObservation,
 )
-from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.transcript.transcript_events import AssistantTranscript
+from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.ui_model.teammate_state import TeammateState, Unreadable
 from order_scope_fixture import FIX_SCOPE
 from team_heartbeat_fixture import ObservedHeartbeat, capture_frame

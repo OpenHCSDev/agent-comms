@@ -29,19 +29,19 @@ import stored_formats
 from metaclass_registry.declared_family import DeclaredFamily
 from module_layers import PACKAGE, ClientSources, MaterializedClients, StackClient
 from nominal_refactor_advisor import audit
+from python_introspect.nominal.field_codec import boundary_decoder
 
 import agent_comms
 from agent_comms.coordination import schema as coordination_schema
 from agent_comms.execution.child_process import ForkedProcessPool, SpawnedProcess
-from agent_comms.execution.process_platform import ProcessName
 from agent_comms.execution.launch_runtime import RestoredRuntime
+from agent_comms.execution.process_platform import ProcessName
 from agent_comms.installer.core_stamp import WheelStamp
 from agent_comms.installer.probes.carry import Carry
 from agent_comms.installer.runtime_resolution import StackSources
 from agent_comms.installer.target_tree import STEPS
-from python_introspect.nominal.field_codec import boundary_decoder
-from agent_comms.planning.phase_evidence import MainTree
 from agent_comms.planning.nominal_census import NominalCensus
+from agent_comms.planning.phase_evidence import MainTree
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.plan_reading import PlanReading
 from agent_comms.projects.checkouts import Checkout

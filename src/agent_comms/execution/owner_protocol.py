@@ -13,19 +13,19 @@ from typing import TYPE_CHECKING, Annotated, Self, cast
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel
-
-from agent_comms import package_stamp
-from agent_comms.coordination.errors import Refused
-from agent_comms.execution.questions import Question
-from python_introspect.nominal.field_codec import Hex256Text
 from python_introspect.nominal.field_codec import (
     FieldCodec,
+    Hex256Text,
     MalformedRecord,
     NullMember,
     RecordMember,
     SubclassUnion,
     WireName,
 )
+
+from agent_comms import package_stamp
+from agent_comms.coordination.errors import Refused
+from agent_comms.execution.questions import Question
 
 if TYPE_CHECKING:
     from agent_comms.execution.runtime import RuntimeProxy

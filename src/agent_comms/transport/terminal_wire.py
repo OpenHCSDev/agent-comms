@@ -4,8 +4,9 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
-from agent_comms.execution.child_outcome import ChildOutcome
 from python_introspect.nominal.field_codec import TaggedRecordMember, TaggedUnion
+
+from agent_comms.execution.child_outcome import ChildOutcome
 
 
 @dataclass(frozen=True)

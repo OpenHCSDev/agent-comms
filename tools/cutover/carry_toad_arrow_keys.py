@@ -12,12 +12,12 @@ from cutover.carry_toad_key_mode import ToadSettingsCarry
 from formbridge.key_declarations import DownKey, LeftKey, NavigationKey, RightKey, UpKey
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, NominalSpelling, NominalText
 from toad.key_modes import KeyMode
 from toad.keymap import KeyInvocationId, Keymap, KeyRemap
 from toad.settings_schema import ToadSettings, UiSettings
 
 from agent_comms.errors import RelationViolationError
-from python_introspect.nominal.field_codec import FieldCodec, NominalSpelling, NominalText
 
 
 class PreviousInvocationId(NominalText):

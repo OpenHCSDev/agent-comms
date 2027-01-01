@@ -6,15 +6,14 @@ these types directly without pulling server modules.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 from abc import abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import ClassVar, Protocol
 
 from metaclass_registry.declared_family import DeclaredFamily
-
 from python_introspect.nominal.field_codec import FrozenRecordMember, TaggedRecordMember
+
 from agent_comms.transport.tool_result import ToolResult
 
 

@@ -7,18 +7,17 @@ pure digest, caller-supplied DTO, or unbound singleton claim is not bus proof.
 
 from __future__ import annotations
 
-from pathlib import Path
-from agent_comms.coordination.cohort_schema import AcceptanceFrontier
-from agent_comms.coordination.session import NativeCommit
-from agent_comms.errors import RelationViolationError
-
 import logging
 import sqlite3
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated
+
+from python_introspect.nominal.field_codec import WireName
 
 from agent_comms.coordination.assignment_states import AssignmentState, PendingNotification
 from agent_comms.coordination.cohort_schema import (
+    AcceptanceFrontier,
     AwarenessClaimGenerations,
     ClaimBatchAcknowledgements,
     ClaimBatchMembers,
@@ -30,16 +29,17 @@ from agent_comms.coordination.cohort_schema import (
 from agent_comms.coordination.contracts import POLICY_VERSION, RESOLVER_VERSION
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import (
-    IdentityConflict,
     CoordinationError,
+    IdentityConflict,
 )
 from agent_comms.coordination.results import AlreadyApplied, Applied
+from agent_comms.coordination.session import NativeCommit
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.coordination.tables.participants import OwnerGenerations, Participants
+from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_bus import MessageBus
-from python_introspect.nominal.field_codec import WireName
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     MessageId,
@@ -48,6 +48,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_privacy import RegistryPrivacy
+
 
 @dataclass(frozen=True, kw_only=True)
 class DrainRecipient:

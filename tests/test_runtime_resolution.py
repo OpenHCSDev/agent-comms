@@ -12,6 +12,7 @@ from zipfile import ZipFile
 import pytest
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.child_process import Platform
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -34,7 +35,6 @@ from agent_comms.installer.runtime_resolution import (
     StackSources,
 )
 from agent_comms.installer.runtime_stack import RuntimeStack
-from python_introspect.nominal.field_codec import FieldCodec
 
 
 def test_package_probe_entry_uses_one_declaration_before_refusing_build_identity():

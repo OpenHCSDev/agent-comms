@@ -3,10 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Self
 
-from agent_comms.messaging.channel_targets import DeclaredTag
+from python_introspect.nominal.field_codec import Argument, TargetBound
+
 from agent_comms.cli_support.command_mixins import ThreadBoundCliCommand
 from agent_comms.cli_verbs.new import CreateThreadCliCommand
-from python_introspect.nominal.field_codec import Argument, TargetBound
+from agent_comms.messaging.channel_targets import DeclaredTag
 from agent_comms.registry.tag_choice import GivenTags
 from agent_comms.registry.thread_management import ForkSpec
 from agent_comms.registry.thread_model import UndeclaredModel

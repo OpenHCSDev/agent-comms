@@ -11,13 +11,29 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Protocol
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    Argument,
+    Catalog,
+    FieldCodec,
+    NullMember,
+    RegistrationPolicy,
+    SingleFieldValue,
+    SubclassUnion,
+    WireOmitDefault,
+    WireRequired,
+)
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import Executing
+from python_introspect.nominal.registration_inheritance import (
+    InheritApplied,
+    InheritEmpty,
+    InheritPrevious,
+    RegistrationInheritance,
+)
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
-from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
-from agent_comms.execution.thread_launch import ThreadLaunch, ThreadLaunchSource
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.pi_vocabulary import (
     NoThinkingOverride,
@@ -25,7 +41,11 @@ from agent_comms.execution.pi_vocabulary import (
     ThinkingChoice,
     ThinkingLevelField,
 )
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
+from agent_comms.execution.runtime_info import RuntimeInfo
 from agent_comms.execution.session_file import NoSessionFile, SessionFile
+from agent_comms.execution.thread_launch import ThreadLaunch, ThreadLaunchSource
 from agent_comms.execution.turn_lease import (
     FinishedTurn,
     NoTurnRecord,
@@ -40,26 +60,7 @@ from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
 from agent_comms.messaging.channel_sources import ChannelMemberSource
 from agent_comms.messaging.channel_targets import DeclaredTag, PersonalChannelTarget, Tag
 from agent_comms.messaging.routing import InstallResume, NoInstallResume
-from python_introspect.nominal.field_codec import (
-    Argument,
-    Catalog,
-    FieldCodec,
-    NullMember,
-    RegistrationPolicy,
-    SingleFieldValue,
-    SubclassUnion,
-    WireOmitDefault,
-    WireRequired,
-)
 from agent_comms.nominal.field_codec import PresenceExclude, TurnId
-from python_introspect.nominal.lifecycle import LifecycleState
-from python_introspect.nominal.lifecycle_capability import Executing
-from python_introspect.nominal.registration_inheritance import (
-    InheritApplied,
-    InheritEmpty,
-    InheritPrevious,
-    RegistrationInheritance,
-)
 from agent_comms.planning.goal_control import GoalFailureOwner
 from agent_comms.planning.goal_mutation import GoalFork
 from agent_comms.planning.goals import GoalConsentRequired, GoalDeclaration, NoGoal
@@ -73,13 +74,14 @@ from agent_comms.registry.agent_settings_wire import (
     ThinkingSetting,
 )
 from agent_comms.registry.cli_identity import CliIdentity, UnreportedCliIdentity
-from agent_comms.registry.model_access import UnsupportedCliModelAccess
 from agent_comms.registry.heartbeat_delivery import (
     HeartbeatDelivery,
     OffHeartbeatDelivery,
 )
+from agent_comms.registry.model_access import UnsupportedCliModelAccess
 from agent_comms.registry.presence_reads import PresenceThread, TaggedThreadSource
 from agent_comms.registry.task_owner import TaskOwner
+from agent_comms.registry.thread_connection import CliConnection, NativeConnection, ThreadConnection
 from agent_comms.registry.thread_creation import (
     CreationSeconds,
     CreationTime,
@@ -97,8 +99,6 @@ from agent_comms.registry.thread_identity import (
     TurnIdentity,
     UnobservedTools,
 )
-from agent_comms.execution.runtime_info import RuntimeInfo
-from agent_comms.registry.thread_connection import CliConnection, NativeConnection, ThreadConnection
 from agent_comms.registry.thread_model import (
     CatalogSelection,
     CliInboxSelection,
@@ -1595,7 +1595,6 @@ class ForkThread(SubagentThread, declared_name="fork_execution"):
 # Register lightweight runtime declarations before AgentBackend.seal(); heavy
 # served backend modules replace these slots on demand via ServesDeclaration.
 from agent_comms.execution import backend_declarations  # noqa: E402, F401
-
 
 # Thread's backend field is the lookup boundary. Declare both implementations
 # after the record graph, then reject incomplete declarations before any lookup.

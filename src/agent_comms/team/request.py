@@ -8,8 +8,9 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_support.command_mixins import HeldBusWrite
 from python_introspect.nominal import field_codec
+
+from agent_comms.cli_support.command_mixins import HeldBusWrite
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.owner_requests import OwnerRequestId
 from agent_comms.planning.request_reading import RequestWithOrders

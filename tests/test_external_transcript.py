@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.runtime_updates import EarlierItems, FinishedItem
 from agent_comms.comms import wire
@@ -18,7 +19,6 @@ from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transcript.external_transcript_rows import EarlierPage

@@ -10,6 +10,7 @@ import time
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_verbs.tools import ToolsCliCommand
 from agent_comms.comms import wire
@@ -19,7 +20,6 @@ from agent_comms.execution.pi_vocabulary import ServiceTier
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import Activity, ActivityState
 from agent_comms.registry.registration import Registration

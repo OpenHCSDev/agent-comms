@@ -15,12 +15,12 @@ from dataclasses import (
     dataclass,
     fields,
 )
-
-from python_introspect.nominal.text_digest import TextDigest
 from pathlib import Path
 from typing import Literal
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.comms import Comms
 from agent_comms.coordination.cohort import sealed_cohort_assignments
@@ -32,7 +32,6 @@ from agent_comms.execution.acp_extension import SelectedWriteAcceptedUpdate, Sel
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.messaging.envelope_claim_transitions import ExistingFileClaim
 from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     ClaimId,

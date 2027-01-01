@@ -1,12 +1,9 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
-from typing import ClassVar
+from dataclasses import dataclass, field
+from typing import ClassVar, Self
 
-from agent_comms.cli_bridges.tool_calls import CliToolArguments
-from agent_comms.execution.pi_events import PiEvent
-from agent_comms.installer.probes.carry import Carry
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     Id128,
@@ -14,28 +11,15 @@ from python_introspect.nominal.field_codec import (
     NominalSpelling,
     NominalText,
 )
+
+from agent_comms.cli_bridges.tool_calls import CliToolArguments
+from agent_comms.execution.pi_events import PiEvent
+from agent_comms.execution.turn_bound import TurnsSince
+from agent_comms.execution.turn_digests import OrderToolCallCountRead
+from agent_comms.execution.turn_item import TurnItem
+from agent_comms.installer.probes.carry import Carry
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.planning.orders import HeadReviewRecord
-from agent_comms.planning.phase_evidence_ast import QualifiedName, UnreadableEvidenceError
-from agent_comms.planning.phase_evidence_declarations import (
-    BusStorageAbsent,
-    MainEvidence,
-    MainTree,
-    PhaseEvidence,
-)
-from agent_comms.planning.plan_phase_base import (  # noqa: F401 — re-exported
-    Id128NominalPlan,
-    ModuleOwnershipPlan,
-    MultipleInheritancePlan,
-    OwnerAsksPlan,
-    PackageStructurePlan,
-    Plan,
-    PlanPhase,
-    RemainingSlopPlan,
-    StoreGuardsPlan,
-    TeamNativePlan,
-    VirtualBusPlan,
-)
 from agent_comms.planning.phase_evidence import (
     AllEvidence,
     AuditPatternPresent,
@@ -56,11 +40,35 @@ from agent_comms.planning.phase_evidence import (
     PatternPresent,
     RestatedMembersAbsent,
 )
-from agent_comms.projects.repo import Repo
-from agent_comms.registry.registry_privacy import RegistryPrivacy
-from agent_comms.registry.thread_identity import BirthlessIncarnation
-from agent_comms.execution.turn_item import TurnItem
+from agent_comms.planning.phase_evidence_ast import QualifiedName, UnreadableEvidenceError
+from agent_comms.planning.phase_evidence_declarations import (
+    BusStorageAbsent,
+    MainEvidence,
+    MainTree,
+    PhaseEvidence,
+)
+from agent_comms.planning.plan_phase_base import (  # noqa: F401 — re-exported
+    Id128NominalPlan,
+    ModuleOwnershipPlan,
+    MultipleInheritancePlan,
+    OwnerAsksPlan,
+    PackageStructurePlan,
+    Plan,
+    PlanPhase,
+    RemainingSlopPlan,
+    StoreGuardsPlan,
+    TeamNativePlan,
+    VirtualBusPlan,
+)
 from agent_comms.planning.todo_refusals import SharedWorktreeRefusal
+from agent_comms.projects.repo import Repo
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.registry_privacy import RegistryPrivacy
+from agent_comms.registry.thread_identity import BirthlessIncarnation, ClaimScoped
+from agent_comms.storage.locked_store import SQLiteStorage
+from agent_comms.storage.recorded_time import RecordedEventTime
+from agent_comms.storage.store_files import MultiFileStore, SingleFileStore
+from agent_comms.storage.typed_table import SingletonRow, WithoutRowid
 from agent_comms.team.publication_rules import (
     ClosedUnmergedPullRequest,
     EmptyPullRequest,
@@ -70,23 +78,16 @@ from agent_comms.team.standing_rules import (
     BranchBehindMain,
     ConflictingBranches,
     DeliveredHeadReview,
+    HeldBranch,
+    HeldBranchRule,
+    HeldOrderBranchRule,
     LostTools,
 )
 from agent_comms.team.team_hud import TeamHud
 from agent_comms.transport.tools.orders import CommsOrderStoryTool, CommsTeamStoryTool
-from agent_comms.registry.thread_identity import ClaimScoped
-from agent_comms.storage.store_files import MultiFileStore, SingleFileStore
-from agent_comms.storage.typed_table import SingletonRow, WithoutRowid
 from agent_comms_hooks.process_claim import ProcessSingleton
 from agent_comms_hooks.queue_bypass import QueueBypassGuard
-from agent_comms.storage.locked_store import SQLiteStorage
-from dataclasses import field
-from typing import Self
-from agent_comms.execution.turn_bound import TurnsSince
-from agent_comms.execution.turn_digests import OrderToolCallCountRead
-from agent_comms.registry.agent_settings import AgentSettings
-from agent_comms.storage.recorded_time import RecordedEventTime
-from agent_comms.team.standing_rules import HeldBranch, HeldBranchRule, HeldOrderBranchRule
+
 
 @dataclass(frozen=True)
 class SpinningTeammate(HeldBranchRule, declared_name="spinning_unit"):

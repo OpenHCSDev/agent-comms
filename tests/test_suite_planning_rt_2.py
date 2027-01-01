@@ -1,77 +1,157 @@
 """Consolidated planning behavioral regression suite (11 modules, 34 tests)."""
 
+import asyncio
+import json
 import os
 import sqlite3
-from dataclasses import replace
+import time
+from dataclasses import dataclass, replace
+from pathlib import Path
+
 import pytest
-from agent_comms.comms import wire
+from acp.schema import SessionNotification
+from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.lifecycle_capability import Terminal
+from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.comms import Comms, wire
+from agent_comms.context_segments.wake_values import (
+    NoWakeGoalContext,
+    WakeGoalContext,
+    WakeWorkContext,
+)
+from agent_comms.coordination.errors import Refused
+from agent_comms.errors import MissingSourceLine, RelationViolationError, TodoError
+from agent_comms.execution.input_attempt import StartedInput
 from agent_comms.execution.input_disposition import InputDispositions
+from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.input_key import BusInputKey
+from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import GoalId, InputId, TurnId
+from agent_comms.execution.turn_goal_account import (
+    OriginGoalSettlement,
+    VerifiedGoalSettlement,
+)
+from agent_comms.installer.backup import StoreBackup
+from agent_comms.messaging.channel_targets import TeammatesTag
+from agent_comms.nominal.field_codec import GoalId, InputId, MessageId, OrderId, ToolCallId, TurnId
 from agent_comms.planning.goal_actions import (
+    BlockedGoalAction,
+    ClearGoalAction,
+    CompletedGoalAction,
+    GoalAction,
     GoalPrecondition,
     OwnerInvocable,
+    PausedGoalAction,
     RetryGoalAction,
     SetGoalAction,
     StandbyGoalAction,
 )
-from agent_comms.planning.goal_generation import ReadyGeneration
+from agent_comms.planning.goal_attempts import GoalAttemptStore
+from agent_comms.planning.goal_execution import GoalExecution
+from agent_comms.planning.goal_generation import (
+    BlockedGeneration,
+    CompletedGeneration,
+    ReadyGeneration,
+    ReservedGeneration,
+)
 from agent_comms.planning.goal_history import GoalHistoryEntry
 from agent_comms.planning.goal_ledger import GoalWorkDecision
+from agent_comms.planning.goal_presentation import (
+    CompletedExecution,
+    PausedExecution,
+    RetryableBlockExecution,
+    RunnableExecution,
+    StandbyExecution,
+)
 from agent_comms.planning.goal_scope import OneGoal
-from agent_comms.planning.goal_states import BlockedGoal, GoalState, UnrecordedBlockGoal
+from agent_comms.planning.goal_states import (
+    ActiveGoal,
+    BlockedGoal,
+    CompletedGoal,
+    GoalState,
+    PausedGoal,
+    UnrecordedBlockGoal,
+)
 from agent_comms.planning.goal_waits import GoalWait, GoalWaits
 from agent_comms.planning.goals import Goal
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread, Thread
-from goal_owner_fixture import canonical_goal_wire
-from stored_inputs import stored_inputs
-from agent_comms.errors import TodoError
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.nominal.field_codec import GoalId, OrderId
-from agent_comms.planning.order_words import PlainText
-from agent_comms.planning.orders import (
-    CheckedDelivery,
-    DeliverTodo,
-    OperationDelivery,
-    OrderScope,
-    RequirementChangeScope,
-)
-from agent_comms.projects.change_report import FileLine
-from agent_comms.projects.slop import DeclarationDerivation, Derivation
-from agent_comms.storage.recorded_time import RecordedEventTime
-from test_todos import order, thread
-from conftest import copy_committed_tree
-import time
-from agent_comms.errors import MissingSourceLine, TodoError
-from agent_comms.installer.backup import StoreBackup
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import MessageId, OrderId, ToolCallId
+from agent_comms.planning.nominal_census import NominalCensus
+from agent_comms.planning.order_checks import OrderCheck
 from agent_comms.planning.order_goal_actions import (
     CreateProblemGoalAction,
     OrderGoalAction,
 )
+from agent_comms.planning.order_phase import UnplannedPhase
+from agent_comms.planning.order_runs import ApplicationOrderRun, MechanicalOrderRun
 from agent_comms.planning.order_story import OrderStory, TeamStory
-from agent_comms.planning.order_words import StrikeReason
+from agent_comms.planning.order_words import (
+    DeliveryReport,
+    FairText,
+    HierarchyText,
+    OrderText,
+    PlainText,
+    StrikeReason,
+    refused_directive_text,
+)
 from agent_comms.planning.orders import (
     AcceptedVerdict,
+    CheckedDelivery,
+    ClaimOrder,
+    DeliverTodo,
     DoneTodoState,
     EditSendBackVerdict,
     JudgedCall,
+    OperationDelivery,
+    OrderClaim,
     OrderMessage,
+    OrderScope,
+    PendingProblemOrder,
     ReleaseTodo,
+    RequirementChangeScope,
     SendBackVerdict,
+    StoredOrderStory,
     StrikeTodo,
+    Todo,
+    TodoStore,
     ToolCallVerdict,
+    TriageScope,
     UnorderedProblemOrder,
     WithdrawTodo,
 )
+from agent_comms.planning.owner_requests import NewestOpenRequest, RequestAtRevision
+from agent_comms.planning.phase_evidence_declarations import MainTree
+from agent_comms.planning.plan_phases import BusWriterPhase, PlanPhase
+from agent_comms.planning.plan_reading import PlanReading
+from agent_comms.planning.pull_requests import PullRequestLink
+from agent_comms.projects.change_report import FileLine, MainRevision
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.projects.slop import DeclarationDerivation, Derivation
 from agent_comms.registry.registry_document import RegisteredTeamProject
+from agent_comms.registry.thread_status import StoppedThreadStatus
+from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime
+from agent_comms.task_attachments.team_pings import (
+    RetainedPingCuts,
+    RulePing,
+    TeamDecisions,
+    TeamPings,
+)
+from agent_comms.team.heartbeat_subjects import TeamHistory
+from agent_comms.team.order import OrderFile, Team
+from agent_comms.team.request import main as request_main
+from agent_comms.team.standing import GoalBlocked, RequestStalled
+from agent_comms.team.standing_rules import (
+    DirectiveUnacted,
+    RetiredStandingRule,
+    StandingRule,
+    UndatedStandingRule,
+)
+from agent_comms.transport.connector import ConnectorSendTool
+from agent_comms.transport.connector_caller import CALLER, DirectorCaller
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.tool_caller import NoThreadCaller, PeerCaller, ThreadCaller
 from agent_comms.transport.tools.order_commands import (
     CommsChangeProblemTool,
@@ -84,150 +164,18 @@ from agent_comms.transport.tools.orders import (
     CommsVerdictsTool,
     CommsVerdictTool,
 )
-from source_revision_fixture import SourceRepository
-from test_todos import order
-from agent_comms.planning.order_words import (
-    DeliveryReport,
-    FairText,
-    HierarchyText,
-    OrderText,
-    PlainText,
-    StrikeReason,
-)
-from agent_comms.team.order import OrderFile
-from test_todos import order as checked_order
-from conftest import team_on_root
-from pathlib import Path
-from agent_comms.comms import Comms
-from agent_comms.transport.connector import ConnectorSendTool
-from agent_comms.errors import RelationViolationError
-from agent_comms.messaging.channel_targets import TeammatesTag
-from agent_comms.nominal.field_codec import GoalId
-from agent_comms.planning.order_checks import OrderCheck
-from agent_comms.planning.order_runs import MechanicalOrderRun
-from agent_comms.planning.orders import (
-    ClaimOrder,
-    OrderClaim,
-    PendingProblemOrder,
-    TodoStore,
-    TriageScope,
-    WithdrawTodo,
-)
-from agent_comms.planning.owner_requests import NewestOpenRequest, RequestAtRevision
-from agent_comms.planning.pull_requests import PullRequestLink
-from agent_comms.projects.change_report import FileLine, MainRevision
-from agent_comms.projects.repo import Repo
-from agent_comms.registry.thread_status import StoppedThreadStatus
-from agent_comms.team.order import Team
-from agent_comms.team.request import main as request_main
-from agent_comms.team.standing import RequestStalled
-from agent_comms.team.standing_rules import DirectiveUnacted
-from agent_comms.transport.connector_caller import CALLER, DirectorCaller
-from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.send import CommsSendTool
-from agent_comms.nominal.field_codec import OrderId
-from agent_comms.planning.nominal_census import NominalCensus
-from agent_comms.planning.order_phase import UnplannedPhase
-from agent_comms.planning.orders import ReleaseTodo, StoredOrderStory
-from agent_comms.planning.phase_evidence_declarations import MainTree
-from agent_comms.planning.plan_phases import BusWriterPhase, PlanPhase
-from agent_comms.planning.plan_reading import PlanReading
-from test_todo_stories import recorded_problem
-import asyncio
-import json
-from acp.schema import SessionNotification
-from agent_comms.coordination.errors import Refused
-from agent_comms.execution.input_attempt import StartedInput
-from agent_comms.execution.input_key import AcpInputKey
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import GoalId, InputId
-from agent_comms.planning.goal_attempts import GoalAttemptStore
-from agent_comms.planning.goal_generation import (
-    BlockedGeneration,
-    ReadyGeneration,
-    ReservedGeneration,
-)
-from agent_comms.planning.goal_states import (
-    ActiveGoal,
-    PausedGoal,
-)
-from agent_comms.transport.native_tool_transport import AcpUpdateSink
-from compaction_loopback import LoopbackProvider
-from native_backend_fixture import native_backend_fixture
-from dataclasses import dataclass, replace
-from metaclass_registry.declared_family import DeclaredFamily
-from python_introspect.nominal.field_codec import FieldCodec
-from python_introspect.nominal.text_digest import TextDigest
-from agent_comms.planning.goal_actions import SetGoalAction
-from agent_comms.planning.goal_states import (
-    ActiveGoal,
-    BlockedGoal,
-    UnrecordedBlockGoal,
-)
-from agent_comms.planning.order_words import refused_directive_text
-from agent_comms.task_attachments.team_pings import (
-    RetainedPingCuts,
-    RulePing,
-    TeamDecisions,
-    TeamPings,
-)
-from agent_comms.team.heartbeat_subjects import TeamHistory
-from agent_comms.team.standing import GoalBlocked, RequestStalled
-from agent_comms.team.standing_rules import (
-    DirectiveUnacted,
-    RetiredStandingRule,
-    StandingRule,
-    UndatedStandingRule,
-)
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import GoalId, OrderId
-from agent_comms.planning.order_goal_actions import OrderGoalAction
-from agent_comms.planning.order_runs import ApplicationOrderRun
-from agent_comms.planning.orders import (
-    Todo,
-    TodoStore,
-)
 from agent_comms_hooks import ToolRefusedError
+from compaction_loopback import LoopbackProvider
+from conftest import copy_committed_tree, team_on_root
+from goal_owner_fixture import canonical_goal_wire
+from native_backend_fixture import native_backend_fixture
+from source_revision_fixture import SourceRepository
+from stored_inputs import stored_inputs
 from test_forks import fork_bus  # noqa: F401
-from agent_comms.execution.reported_turn import ReportedTurn
-from agent_comms.execution.turn_goal_account import (
-    OriginGoalSettlement,
-    VerifiedGoalSettlement,
-)
-from agent_comms.nominal.field_codec import GoalId, TurnId
-from python_introspect.nominal.lifecycle_capability import Terminal
-from agent_comms.planning.goal_generation import (
-    CompletedGeneration,
-    ReadyGeneration,
-)
-from agent_comms.planning.goal_states import (
-    ActiveGoal,
-    CompletedGoal,
-    PausedGoal,
-)
-from agent_comms.context_segments.wake_values import (
-    NoWakeGoalContext,
-    WakeGoalContext,
-    WakeWorkContext,
-)
-from agent_comms.planning.goal_actions import (
-    BlockedGoalAction,
-    ClearGoalAction,
-    CompletedGoalAction,
-    GoalAction,
-    PausedGoalAction,
-    SetGoalAction,
-    StandbyGoalAction,
-)
-from agent_comms.planning.goal_execution import GoalExecution
-from agent_comms.planning.goal_presentation import (
-    CompletedExecution,
-    PausedExecution,
-    RetryableBlockExecution,
-    RunnableExecution,
-    StandbyExecution,
-)
-
+from test_todo_stories import recorded_problem
+from test_todos import order, thread
+from test_todos import order as checked_order
 
 # --- test_l0_goal_input_closure.py ---
 

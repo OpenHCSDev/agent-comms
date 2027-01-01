@@ -2,101 +2,87 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+import os
+import resource
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from contextlib import nullcontext
+from dataclasses import dataclass, replace
+from functools import partial
+from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
 from acp import RequestError
 from acp.schema import ImageContentBlock, PromptResponse, TextContentBlock
-from agent_comms.comms import wire
+from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.cli_bridges.antigravity_live import (
+    AntigravitySummaryDbProbe,
+    IdleRunState,
+    RunningRunState,
+)
+from agent_comms.comms import Comms, wire
+from agent_comms.coordination.tables.executions import NoPointedAttempt
+from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp_extension import (
     CompactionCommittedUpdate,
     CompactRequest,
     encode_request,
 )
 from agent_comms.execution.agent_backend import PlacedCompaction
-from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.session_updates import encode_updates
-from python_introspect.nominal.field_codec import FieldCodec
-from delivery_owner_fixture import canonical_agent
-import threading
-import time
-from dataclasses import dataclass
-from pathlib import Path
-from agent_comms.execution.child_process import Platform
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.transport.background_runs import (
-    BackgroundRunStore,
-    ExitedOutcome,
-    HarnessTaskRun,
+from agent_comms.execution.agent_events import SessionRenamed
+from agent_comms.execution.antigravity_acp_events import (
+    AcpTurnStreamState,
+    AntigravityAcpUpdate,
 )
-import resource
-import subprocess
-import sys
-from agent_comms.execution.worker import open_every_file_this_host_may_need
-import json
-from agent_comms.execution.native_arguments import SelectedModel
-from agent_comms.execution.native_session_files import (
-    NativeAgentSettings,
-    set_native_model_context_window,
-)
-import os
-from dataclasses import replace
-from agent_comms.comms import Comms
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.queued_input import QueuedInput
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from typing import cast
-from agent_comms.execution.child_process import ForkedProcessPool, SpawnedHelper
-from agent_comms.execution.process_platform import ProcessName
-from agent_comms.execution.remote_core_process import RemoteReadProcess
-from agent_comms.transport.remote_core import RemoteCoreAccess
-import asyncio
 from agent_comms.execution.antigravity_acp_process import for_runner
 from agent_comms.execution.antigravity_process_pool import retire_account
-from agent_comms.execution.native_arguments import AntigravityProvider, ModelProvider
-from agent_comms.execution.provider_account import (
-    AntigravityAccountStorage,
-    ClaudeCodeAccountStorage,
-    CodexAccountStorage,
-    DEFAULT_PROVIDER_ACCOUNT,
-    PiAccountStorage,
-    ProviderAccount,
-    SignInAction,
-    SignOutAction,
-)
-from agent_comms.installer.cli_model_settings import AntigravityModelSettings, CliModelSettings
-from contextlib import nullcontext
-from functools import partial
-from types import SimpleNamespace
-from agent_comms.execution.owner_protocol import OwnerLine
-from agent_comms.transport.runtime_server import RuntimeServer, ServedRuntimeRequest
-import sqlite3
-from agent_comms.execution.queued_input import AcceptedInputCheck
-from agent_comms.execution.reservation_rules import ClaimedThreadCheck
-from agent_comms.execution.selected.actions import SelectedExistingFileWrite
-from agent_comms.execution.selected.write_plan import ExistingFileWriteContent, PlannedWrite
-from agent_comms.execution.turn_input_source import OrdinaryOwnerCheck
-from agent_comms.registry.registration_change import RegistrationChange, ThreadStatusRecord
-from agent_comms.registry.registry_document import RegistryEntry, ResolvedThread
-from agent_comms.registry.thread_model import (
-    CliInboxThreadModel,
-    DeclaredModel,
-    UndeclaredModel,
-)
-from agent_comms.cli_bridges.antigravity_live import (
-    AntigravitySummaryDbProbe,
-    IdleRunState,
-    RunningRunState,
-)
-from agent_comms.coordination.tables.executions import NoPointedAttempt
+from agent_comms.execution.child_process import ForkedProcessPool, Platform, SpawnedHelper
 from agent_comms.execution.cli_turn import InterruptibleCliTurn, NoCliTurn
 from agent_comms.execution.native_arguments import (
     AnthropicProvider,
     AntigravityProvider,
     ConfiguredProvider,
+    ModelProvider,
     OpenAICodexProvider,
+    SelectedModel,
 )
+from agent_comms.execution.native_session_files import (
+    NativeAgentSettings,
+    set_native_model_context_window,
+)
+from agent_comms.execution.owner_protocol import OwnerLine
+from agent_comms.execution.pi_counts import PiCount
+from agent_comms.execution.pi_events import PiEvent
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessName
+from agent_comms.execution.provider_account import (
+    DEFAULT_PROVIDER_ACCOUNT,
+    AntigravityAccountStorage,
+    ClaudeCodeAccountStorage,
+    CodexAccountStorage,
+    PiAccountStorage,
+    ProviderAccount,
+    SignInAction,
+    SignOutAction,
+)
+from agent_comms.execution.queued_input import AcceptedInputCheck, QueuedInput
+from agent_comms.execution.remote_core_process import RemoteReadProcess
+from agent_comms.execution.reservation_rules import ClaimedThreadCheck
 from agent_comms.execution.runtime_info import AgentRuntimeInfo
+from agent_comms.execution.selected.actions import SelectedExistingFileWrite
+from agent_comms.execution.selected.write_plan import ExistingFileWriteContent, PlannedWrite
+from agent_comms.execution.session_updates import encode_updates
+from agent_comms.execution.turn_input_source import OrdinaryOwnerCheck
+from agent_comms.execution.turn_item import NativeTurnId
+from agent_comms.execution.worker import open_every_file_this_host_may_need
+from agent_comms.installer.cli_model_settings import AntigravityModelSettings, CliModelSettings
 from agent_comms.installer.harness_install import (
     AntigravityHarness,
     ClaudeCodeHarness,
@@ -106,18 +92,32 @@ from agent_comms.installer.harness_install import (
     PiHarness,
 )
 from agent_comms.nominal.field_codec import ThreadLookup
-from agent_comms.projects.checkouts import ScratchCheckout
+from agent_comms.projects.checkouts import Checkout, ScratchCheckout
 from agent_comms.registry.model_access import ModelPickAccess, UnsupportedCliModelAccess
-from agent_comms.registry.thread_model import CliInboxSelection, CliInboxThreadModel
-from agent_comms.registry.threads import ChosenModel, ExternalThread, KeptModel, Thread
-from agent_comms.execution.turn_item import NativeTurnId
-from agent_comms.execution.agent_events import SessionRenamed
-from agent_comms.execution.antigravity_acp_events import (
-    AcpTurnStreamState,
-    AntigravityAcpUpdate,
+from agent_comms.registry.registration_change import RegistrationChange, ThreadStatusRecord
+from agent_comms.registry.registry_document import RegistryEntry, ResolvedThread
+from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.registry.thread_model import (
+    CliInboxSelection,
+    CliInboxThreadModel,
+    DeclaredModel,
+    UndeclaredModel,
 )
-from agent_comms.execution.pi_events import PiEvent
-
+from agent_comms.registry.threads import (
+    ChosenModel,
+    ExternalThread,
+    KeptModel,
+    NativeThread,
+    Thread,
+)
+from agent_comms.transport.background_runs import (
+    BackgroundRunStore,
+    ExitedOutcome,
+    HarnessTaskRun,
+)
+from agent_comms.transport.remote_core import RemoteCoreAccess
+from agent_comms.transport.runtime_server import RuntimeServer, ServedRuntimeRequest
+from delivery_owner_fixture import canonical_agent
 
 # --- test_acp_compact_command.py ---
 

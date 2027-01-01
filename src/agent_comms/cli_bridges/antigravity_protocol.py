@@ -9,6 +9,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from pydantic import Field, JsonValue
+from python_introspect.nominal.field_codec import TimestampText
 
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_session_state import ClaudeToolDraft, TimedWords
@@ -43,11 +44,9 @@ from agent_comms.execution.pi_counts import ReportedCount, UnreportedCount
 from agent_comms.execution.runtime_observations import TranscriptModelUsage
 from agent_comms.execution.turn_item import NamedSourceTurn, NativeItemId, NativeTurnId
 from agent_comms.execution.turn_phase import ModelWaitPhase, ToolRunningPhase
-from python_introspect.nominal.field_codec import TimestampText
 from agent_comms.nominal.field_codec import ToolCallId, TranscriptRecordId
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.storage.recorded_time import EventTime
-from agent_comms.transport.tool_declaration import AntigravityCommandContextRows
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     NoticeTranscript,
@@ -55,6 +54,7 @@ from agent_comms.transcript.transcript_events import (
     ToolStartTranscript,
     UserTranscript,
 )
+from agent_comms.transport.tool_declaration import AntigravityCommandContextRows
 
 _USER_REQUEST_RE = re.compile(
     r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>",

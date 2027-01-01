@@ -9,9 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Annotated, ClassVar
 
-
-from agent_comms.execution.input_key import InputKeyText
-from agent_comms.execution.pi_payloads import PublishedGoalToolDetails
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
@@ -21,8 +18,11 @@ from python_introspect.nominal.field_codec import (
     WireName,
     projected,
 )
-from agent_comms.nominal.field_codec import GoalId
 from python_introspect.nominal.lifecycle_capability import Active
+
+from agent_comms.execution.input_key import InputKeyText
+from agent_comms.execution.pi_payloads import PublishedGoalToolDetails
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     ClearGoalAction,

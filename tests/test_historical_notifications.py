@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome
@@ -27,8 +28,8 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_origin import WireInputOrigin
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.history_source import HistoricalDisplay
@@ -59,7 +60,6 @@ from agent_comms.messaging.notification_progress import (
 from agent_comms.messaging.notification_reads import RecordedNotificationRead
 from agent_comms.messaging.read_basis import ReadCursor
 from agent_comms.messaging.read_ledger import ReadLedger
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import InputId, MessageId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState, ObservedActivity, ReadyDrainReadiness

@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Self
 
+from python_introspect.nominal.field_codec import Argument, TargetBound
+
 from agent_comms.cli_verbs.cli_command import (
     NamedTargetActionCommand,
     PinMenuLabel,
@@ -10,7 +12,6 @@ from agent_comms.cli_verbs.cli_command import (
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.pin_thread import PinThreadCliCommand
 from agent_comms.messaging.channels import Channel
-from python_introspect.nominal.field_codec import Argument, TargetBound
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedChannel

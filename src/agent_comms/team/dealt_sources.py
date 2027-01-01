@@ -7,6 +7,7 @@ from typing import Annotated
 
 from python_introspect.nominal.configuration_record import ConfigurationRecord
 from python_introspect.nominal.field_codec import Description
+
 from agent_comms.projects.slop import Slop
 from agent_comms.team.package import TeamPackage
 from agent_comms.team.pattern_sources import PostmortemFailure

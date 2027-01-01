@@ -14,16 +14,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Never
 
+from python_introspect.nominal.lifecycle_capability import Complete, Executing, LifecycleCapability
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.execution.pi_payloads import PiToolResult
 from agent_comms.execution.selected.record_selected_terminal import record_selected_terminal
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.messaging.envelope_claim_transitions import FileClaimPath
 from agent_comms.nominal.field_codec import InputId, SlotId, ToolCallId
-from python_introspect.nominal.lifecycle_capability import Complete, Executing, LifecycleCapability
 from agent_comms.projects.shell_effects import StorageEffect
 from agent_comms.storage.storage_room import NoRoomNeeded, RoomReservation
 from agent_comms.transport.tool_declaration import SelectedToolDenied
-from python_introspect.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.team.pi_rule_gate import PiRuleGate

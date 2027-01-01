@@ -3,6 +3,7 @@
 import uuid
 
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.nominal.field_codec import TranscriptRecordId
 
 RECORDS = uuid.UUID("6f8e2a3c-1d4b-4c5a-9e7f-2b1c3d4e5f60")

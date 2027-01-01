@@ -3,8 +3,8 @@
 import asyncio
 import os
 from abc import ABC, abstractmethod
-from concurrent.futures import Future, ThreadPoolExecutor
 from collections.abc import Awaitable, Callable, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -13,6 +13,7 @@ from threading import Lock
 from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend
@@ -25,7 +26,6 @@ from agent_comms.execution.config_option import (
 )
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.pi_commands import (
     GetAvailableModels,
@@ -33,13 +33,14 @@ from agent_comms.execution.pi_commands import (
 )
 from agent_comms.execution.pi_vocabulary import ServiceTier
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
 from agent_comms.installer.harness_install import Harness
 from agent_comms.installer.model_listing import (
-    ListedModels,
     CatalogChoice,
     CatalogModel,
     CliModels,
+    ListedModels,
     ListingModels,
     ModelListing,
     NativeModels,
@@ -51,8 +52,8 @@ from agent_comms.installer.model_listing import (
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
     ContextEditSetting,
     ModelSetting,
@@ -60,8 +61,7 @@ from agent_comms.registry.agent_settings_wire import (
     ThinkingSetting,
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.thread_model import ThreadModel, CatalogSelection, CliInboxSelection
-from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.thread_model import CatalogSelection, CliInboxSelection, ThreadModel
 from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import (
     ChosenContextEdit,

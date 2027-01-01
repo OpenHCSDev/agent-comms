@@ -6,18 +6,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, cast
 
-from agent_comms.cli_bridges.inbox_watch_client import run_watch_url as run_watch_url
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.comms import Comms, client_wire
-from agent_comms.installer.active_route import ActiveRoute
-from agent_comms.host_services import ServiceNotServingError
-from agent_comms.host_services.connector import SystemdConnectorService
 from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
     Normalize,
     WireTransient,
 )
+
+from agent_comms.cli_bridges.inbox_watch_client import run_watch_url as run_watch_url
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from agent_comms.comms import Comms, client_wire
+from agent_comms.host_services import ServiceNotServingError
+from agent_comms.host_services.connector import SystemdConnectorService
+from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_request import (

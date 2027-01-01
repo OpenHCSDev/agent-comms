@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
-from agent_comms.errors import RelationViolationError
 from python_introspect.nominal.field_codec import FieldCodec, PathText
+
+from agent_comms.errors import RelationViolationError
 
 
 def started() -> None:

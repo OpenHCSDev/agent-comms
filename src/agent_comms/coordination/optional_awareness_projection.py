@@ -10,15 +10,20 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import sqlite3
 import threading
 import time
+from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor
-
-from python_introspect.nominal.text_digest import TextDigest
 from dataclasses import dataclass, field
 from typing import ClassVar
+
+from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Complete
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.coordination.cohort import _claim_record
 from agent_comms.coordination.cohort_schema import (
@@ -27,6 +32,7 @@ from agent_comms.coordination.cohort_schema import (
     ClaimBatchMembers,
     CohortDeliveries,
     CohortTable,
+    SelectedClaim,
 )
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
@@ -34,32 +40,26 @@ from agent_comms.coordination.tables.executions import ExecutionRecord
 from agent_comms.coordination.tables.participants import OwnerGenerations
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.context_provenance import ResourceProvenance, WireProvenance
+from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.turn_context import ContextSegment, InstructionFile
+from agent_comms.execution.turn_context import (
+    ContextSegment,
+    InstructionFile,
+    InstructionSegment,
+    TurnContext,
+)
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import RootId, ThreadLookup
-from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registration import Registration
+from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.store_files import StoreBusy
 from agent_comms.storage.typed_table import TypedRow
 from agent_comms.waking.errors import ProjectionUnavailableError
 from agent_comms.waking.wake_candidate_index import WakeCandidateIndex
-import logging
-from abc import ABC, abstractmethod
-from metaclass_registry.declared_family import DeclaredFamily
-from agent_comms.coordination.cohort_schema import (
-    SelectedClaim,
-)
-from agent_comms.execution.turn_context import (
-    InstructionSegment,
-    TurnContext,
-)
-from python_introspect.nominal.lifecycle_capability import Complete
+
 
 @dataclass(frozen=True)
 class _SelectedDecision:

@@ -9,8 +9,6 @@ from typing import TYPE_CHECKING, Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
 from python_introspect.choices import LabelledChoices
-
-from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from python_introspect.nominal.field_codec import (
     AcceptsNull,
     DefaultExternalName,
@@ -18,6 +16,8 @@ from python_introspect.nominal.field_codec import (
     FieldCodec,
 )
 from python_introspect.nominal.lifecycle_capability import Failed, LifecycleCapability, Successful
+
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 
 if TYPE_CHECKING:
     import sqlite3

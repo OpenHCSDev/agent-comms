@@ -17,6 +17,7 @@ from python_introspect.nominal.field_codec import (
     MalformedRecord,
     SlicePolicy,
 )
+
 from agent_comms.storage.row_mapping import RowMapping, SnapshotRows
 
 

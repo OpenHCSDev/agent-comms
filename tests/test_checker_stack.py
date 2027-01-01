@@ -11,6 +11,7 @@ import pytest
 import tomli_w
 from checker_stack import CheckerStack
 from packaging.requirements import Requirement
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.commands import InstallCommands
@@ -22,7 +23,6 @@ from agent_comms.installer.runtime_resolution import (
     ResolvedLock,
     StackSources,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import DraftListedPullRequest
 from agent_comms.projects.head_review import BaseSide, HeadSide
 from agent_comms.projects.integration_sources import CiRunner

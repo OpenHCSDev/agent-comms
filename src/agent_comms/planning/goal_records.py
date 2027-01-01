@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from python_introspect.nominal.lifecycle_capability import Settled
+
 from agent_comms.execution.input_attempt import ReservedInput, StoredInput, UnresolvedInput
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import InputKey
@@ -11,7 +13,6 @@ from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import GoalId
-from python_introspect.nominal.lifecycle_capability import Settled
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.goal_wait_recovery import (
     _INELIGIBLE_EXCLUSION_REASON,
@@ -26,6 +27,7 @@ from agent_comms.planning.goal_waits import (
     GoalWaitTarget,
     RecordedGoalWait,
 )
+from agent_comms.planning.goal_work import GoalWorkSource
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registration import Registration
@@ -33,7 +35,6 @@ from agent_comms.registry.registration_change import RegistrationChange
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryEdit
 from agent_comms.registry.threads import Thread
-from agent_comms.planning.goal_work import GoalWorkSource
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

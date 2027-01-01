@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from metaclass_registry.declared_family import UnknownFamilyMember
-
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_result import CliResult
 from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.storage.locked_store import SQLiteFile
 from agent_comms.storage.typed_table import (
     SQLiteSchemaDifference,

@@ -1,21 +1,20 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Annotated
-
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_commands import _tags
-from agent_comms.cli_verbs.cli_result import CliResult
-from python_introspect.nominal.field_codec import Argument, Normalize, PathText
 import os
 import subprocess
 from collections.abc import Iterator, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import islice
-from typing import ClassVar
+from pathlib import Path
+from typing import Annotated, ClassVar
+
+from python_introspect.nominal.field_codec import Argument, Normalize, PathText
+
+from agent_comms.cli_verbs.cli_commands import _tags
+from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
 from agent_comms.coordination.cohort_schema import AcceptanceFrontier
@@ -23,10 +22,10 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.execution.fresh_private_session import create_fresh_private_session
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_entries import ImportedSessionWriter, NativeEntry
 from agent_comms.execution.native_session_files import CheckSession
 from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.transcript_routes import TranscriptRoutes
 from agent_comms.execution.turn_lease import NoTurnRecord
 from agent_comms.messaging.bus import Bus
@@ -37,6 +36,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.thread_text import NoThreadText
 from agent_comms.registry.threads import Thread
+
 
 @dataclass(frozen=True)
 class CheckRootResult(CliResult):

@@ -10,10 +10,11 @@ from __future__ import annotations
 import json
 import sys
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 import agent_comms
 from agent_comms.messaging.history_result import ChannelHistoryPageResult
 from agent_comms.messaging.message_page import MessagePage
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.tools.inbox import InboxPageRead
 from agent_comms.transport.tools.sidebar import CommsUserSendTool
 

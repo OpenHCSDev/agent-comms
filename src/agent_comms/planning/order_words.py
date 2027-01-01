@@ -10,6 +10,7 @@ from typing import (
 )
 
 from python_introspect.nominal.field_codec import TextWireValue
+
 from agent_comms.nominal.field_codec import MalformedRecord
 from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms_hooks import ToolRefusedError

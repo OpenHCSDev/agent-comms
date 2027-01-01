@@ -7,6 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
+from python_introspect.nominal.field_codec import (
+    AbsolutePathText,
+    Argument,
+    FieldCodec,
+    Normalize,
+    NullMember,
+    WireName,
+)
+
 from agent_comms.installer.install_choices import (
     InstallerChoice,
     LiveMode,
@@ -16,14 +25,6 @@ from agent_comms.installer.install_choices import (
 )
 from agent_comms.installer.probes.harnesses import HarnessInstallation
 from agent_comms.installer.probes.inputs import SelectedInputsProbe
-from python_introspect.nominal.field_codec import (
-    AbsolutePathText,
-    Argument,
-    FieldCodec,
-    Normalize,
-    NullMember,
-    WireName,
-)
 
 
 @dataclass(frozen=True)

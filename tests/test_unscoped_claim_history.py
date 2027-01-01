@@ -1,6 +1,7 @@
 """Bus history holds tool acquisitions written before claims recorded a scope."""
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.comms import wire
 from agent_comms.messaging.envelope_claim_transitions import (
@@ -13,7 +14,6 @@ from agent_comms.messaging.envelope_claim_transitions import (
     UnscopedClaims,
     WakeClaims,
 )
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import (
     ClaimId,
     InputId,

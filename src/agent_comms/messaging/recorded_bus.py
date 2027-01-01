@@ -5,7 +5,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from pathlib import Path
 
-from agent_comms.execution.build_observation import FileIdentity
 from python_introspect.nominal.field_codec import (
     DeclaredWireType,
     FieldCodec,
@@ -13,6 +12,8 @@ from python_introspect.nominal.field_codec import (
     NullMember,
     SubclassUnion,
 )
+
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.storage.private_path import AbsentPath, ObservedPath, PresentPath
 
 

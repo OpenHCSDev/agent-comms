@@ -1,5 +1,6 @@
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -12,7 +13,6 @@ from agent_comms.messaging.response_policy import (
     TriagePolicy,
 )
 from agent_comms.messaging.routing import ScheduledTurn
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,

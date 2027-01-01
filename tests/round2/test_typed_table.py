@@ -11,9 +11,6 @@ from time import perf_counter
 from typing import Annotated, ClassVar, Literal, Type
 
 import pytest
-
-from agent_comms.execution.native_input_proof import NativeContextJournal
-from agent_comms.messaging.messages import InfoKind, MessageKind
 from python_introspect.nominal.field_codec import (
     BoundedText,
     FieldCodec,
@@ -22,6 +19,9 @@ from python_introspect.nominal.field_codec import (
     MalformedRecord,
     NullMember,
 )
+
+from agent_comms.execution.native_input_proof import NativeContextJournal
+from agent_comms.messaging.messages import InfoKind, MessageKind
 from agent_comms.nominal.field_codec import AttemptId, GoalId, NoAttemptId
 from agent_comms.planning.goal_history import (
     BaselineRevision,

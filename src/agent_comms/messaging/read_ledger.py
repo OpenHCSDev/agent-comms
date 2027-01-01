@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import json
 from abc import abstractmethod
 from collections.abc import (
@@ -14,6 +13,14 @@ from dataclasses import (
     replace,
 )
 from pathlib import Path
+
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    NullMember,
+    SingleFieldValue,
+    SubclassUnion,
+)
+from python_introspect.nominal.sealed import Sealed
 
 from agent_comms.coordination.errors import DMScopeChanged
 from agent_comms.messaging.bus import Bus, BusReader
@@ -32,13 +39,6 @@ from agent_comms.messaging.read_basis import (
     ReadCursor,
 )
 from agent_comms.messaging.recorded_bus import NoRecordedBus, RecordedBus, RecordedBusIdentity
-from python_introspect.nominal.field_codec import (
-    FieldCodec,
-    NullMember,
-    SingleFieldValue,
-    SubclassUnion,
-)
-from python_introspect.nominal.sealed import Sealed
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
@@ -48,6 +48,7 @@ from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.private_path import ObservedPath
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+
 
 class ReadNotice(SubclassUnion, affix="ReadNotice"):
     """A decoded notice owns consumption and whether it has anything to display."""

@@ -14,10 +14,11 @@ from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
-
 from python_introspect.nominal.field_codec import FieldCodec, WireValue, boundary_decoder
-from agent_comms.transport.tool_result import ToolResult
+
 from agent_comms.team.prompt_reads import DealtSource
+from agent_comms.transport.tool_result import ToolResult
+
 
 class SettingRole:
     """A role, by its category: ACP's name for a session option filling it."""

@@ -7,8 +7,8 @@ from typing import (
 )
 
 from metaclass_registry.declared_family import DeclaredFamily
-
 from python_introspect.nominal.field_codec import WireOmitDefault
+
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.maintenance_barrier import MaintenanceHolder, NoMaintenanceHolder
 from agent_comms.transport.owner_connection import (

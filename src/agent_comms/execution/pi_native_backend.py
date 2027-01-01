@@ -13,17 +13,22 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import sys
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Annotated, ClassVar, Never, Self
 
-from agent_comms.execution import agent_events as events
+from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution import agent_events as events
 from agent_comms.execution import backend
 from agent_comms.execution.agent_backend import (
     CompactionOutcome,
@@ -40,15 +45,18 @@ from agent_comms.execution.backend_declarations import (
     PiNativeBackendDeclaration,
     PiSessionFileDeclaration,
 )
-from agent_comms.execution.child_process import ChildResult
+from agent_comms.execution.child_process import BoundedRun, ChildResult
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.fresh_private_session import create_fresh_private_session
-from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.imported_conversation import ImportedConversation
+from agent_comms.execution.launch_runtime import (
+    INHERITED_ENVIRONMENT,
+    LaunchRuntime,
+    RestartEnvironment,
+)
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.native_child import NativeChildState, PiSessionChild
 from agent_comms.execution.native_entries import ImportedSessionWriter, NativeEvidenceScope
-from agent_comms.execution.imported_conversation import ImportedConversation
-from agent_comms.installer.harness_install import PiHarness
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_session_files import (
     ForkedSession,
@@ -57,48 +65,38 @@ from agent_comms.execution.native_session_files import (
 )
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_startup import NativeStartup
+from agent_comms.execution.native_transcript import (
+    NativeTranscript,
+    NativeTranscriptLocation,
+)
 from agent_comms.execution.owned_turn import TurnDelivery
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.persistent_pi_session import (
     PersistentPiSession as PersistentPiSession,
 )
-from agent_comms.execution.pi_payloads import PiResponseData, StateData
-from agent_comms.execution.prompt_state import PreparedSession
-from agent_comms.execution.runtime_observations import AgentInfo
-from agent_comms.execution.native_transcript import (
-    NativeTranscript,
-    NativeTranscriptLocation,
-)
 from agent_comms.execution.pi_commands import BoundCompact, NativeQuery
 from agent_comms.execution.pi_events import NativePiEvent
+from agent_comms.execution.pi_payloads import PiResponseData, StateData
 from agent_comms.execution.pi_wire import PiOmitted
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
+from agent_comms.execution.prompt_state import PreparedSession
+from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.selected.session import SavedSelectedSession
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.session_revision import SessionObservation, SessionRevision
+from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.execution.turn_watchdog import TurnWait
+from agent_comms.installer.active_route import resolve_comms_route
+from agent_comms.installer.harness_install import PiHarness
 from agent_comms.installer.native_package import VerifiedNativePackage
-from python_introspect.nominal import field_codec
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
-from agent_comms.execution.turn_runner import TurnRunner
-from agent_comms.installer.active_route import resolve_comms_route
-from python_introspect.nominal.field_codec import MalformedRecord
-from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.threads import Thread
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.team.pi_rule_gate import PiRedeal, PiRuleGate
 from agent_comms.transport.native_tool_transport import GatedToolTransport, ToolListener
-import shutil
-from collections.abc import Mapping
-from metaclass_registry.declared_family import DeclaredFamily
-from agent_comms.execution.child_process import BoundedRun
-from agent_comms.execution.launch_runtime import (
-    INHERITED_ENVIRONMENT,
-    RestartEnvironment,
-)
-from python_introspect.nominal.field_codec import FieldCodec
 
 
 class PiHelperError(ValueError):

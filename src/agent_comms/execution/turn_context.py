@@ -10,9 +10,17 @@ from typing import Annotated, ClassVar, Generic, Self, TypeVar
 
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
 from pydantic import JsonValue
-
-from agent_comms.installer.route_selection import SourceRequirement
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    NullMember,
+    Sha256Text,
+    SingleFieldValue,
+    SubclassUnion,
+    WireName,
+    WireOmitDefault,
+)
 from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.annotation_disclosure import (
     DisclosurePolicy,
@@ -30,17 +38,9 @@ from agent_comms.execution.context_provenance import (
 )
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.turn_item import NativeItemId, PiRequestKey
+from agent_comms.installer.route_selection import SourceRequirement
 from agent_comms.instructions.instruction_bytes import InstructionBytes
 from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import (
-    FieldCodec,
-    NullMember,
-    Sha256Text,
-    SingleFieldValue,
-    SubclassUnion,
-    WireName,
-    WireOmitDefault,
-)
 from agent_comms.nominal.field_codec import IdentityExclude, TurnId
 from agent_comms.planning.goal_mutation import GoalContextSource
 from agent_comms.planning.goal_work import GoalWorkSource
@@ -54,7 +54,6 @@ from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.registry.thread_text import ThreadParent
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 from agent_comms.waking.wake_policy import WakePolicy
-
 
 Instruction = TypeVar("Instruction", bound=DeclaredFamily)
 

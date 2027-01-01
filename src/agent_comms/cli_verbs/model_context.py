@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from python_introspect import FieldLabel
+from python_introspect.nominal.field_codec import Argument, Description
 
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_session_files import set_native_model_context_window
-from python_introspect.nominal.field_codec import Argument, Description
 from agent_comms.registry.thread_model import ThreadModel
 
 

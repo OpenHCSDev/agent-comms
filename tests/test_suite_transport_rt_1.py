@@ -1,30 +1,46 @@
 """Consolidated transport behavioral regression suite (12 modules, 53 tests)."""
 
 import asyncio
+import json
 import os
+import socket
+import subprocess
+import time
+from dataclasses import dataclass, replace
 from multiprocessing import forkserver
-from aiohttp import WSMsgType
-from aiohttp.test_utils import TestClient, TestServer
-from agent_comms.comms import Comms
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.connector_server import Connector, ForkserverHelper, ObservationRelay
-from agent_comms.transport.connector_store import ConnectorStore, UiReadAccess
-from agent_comms.ui_model.observation import (
-    ObservationRequest,
-    ObserveSidebar,
-    ServiceResult,
-    SidebarResult,
-)
-from agent_comms.ui_model.observation_service import OBSERVATION_PRELOAD_MODULE
-from bus_record_fixture import prepare_native_comms
 from pathlib import Path
+from typing import get_args
+
+import acp
 import pytest
-from agent_comms.errors import UnregisteredThreadError
-from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_invocation import invoke_tool
-from agent_comms.comms import wire
+from acp.schema import ToolCallStart
+from aiohttp import ClientTimeout, WSMsgType, web
+from aiohttp.test_utils import TestClient, TestServer
+from metaclass_registry.declared_family import UnknownFamilyMember
+from python_introspect.nominal.field_codec import FieldCodec
+from yarl import URL
+
+import agent_comms.execution.agent_events as events
+from agent_comms.cli_bridges.codex_protocol import FileChange, UpdatedFile
+from agent_comms.cli_bridges.opencode_parts import ToolPart
+from agent_comms.cli_bridges.tool_calls import ToolCall
+from agent_comms.cli_verbs.cli_commands import ThreadArchivedResult
+from agent_comms.comms import Comms, wire
+from agent_comms.coordination.errors import (
+    CoordinationReadUnavailable,
+    DMPaintedBoundChanged,
+    ReadAgain,
+    Refused,
+)
+from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.acp import SdkSessionConnection
+from agent_comms.execution.agent_event_updates import AcpEventConsumer
+from agent_comms.execution.turn_item import NativeItemId
+from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.channels import Channel
+from agent_comms.messaging.messages import CommittedMessageError
+from agent_comms.messaging.published_message import MessagePublished
+from agent_comms.nominal.field_codec import RootId, ToolCallId, UiGrantId
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     GoalPrecondition,
@@ -34,45 +50,37 @@ from agent_comms.planning.goal_actions import (
     SetGoalAction,
 )
 from agent_comms.planning.goal_scope import OneGoal
-from agent_comms.transport.request import ToolRequest
-from agent_comms.transport.tools.goals import CommsGoalTool, CommsResumeGoalTool
-from yarl import URL
-from agent_comms.coordination.errors import (
-    CoordinationReadUnavailable,
-    DMPaintedBoundChanged,
-    ReadAgain,
-    Refused,
-)
-from agent_comms.errors import RelationViolationError
+from agent_comms.planning.owner_requests import RequestDirective
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_identity import ToolName, UnobservedTools
+from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
-from agent_comms.transport.mcp_wire import ToolsCallReply, ToolsCallResult
-from agent_comms.transport.remote_core import ConnectorObserverClosed, ServiceFailed
-from agent_comms.ui_model.observation_wire import PeerClosed
-from metaclass_registry.declared_family import UnknownFamilyMember
-from agent_comms.registry.thread_identity import ToolName
-from agent_comms.transport.tool_caller import NoThreadCaller
-from agent_comms.transport.tool_declaration import NativeRequestTools
-from agent_comms.transport.served_tools.served import ServedCommsDiscoverTool as CommsDiscoverTool
-from agent_comms.transport.tools.commands import NamedToolLookup, SearchToolLookup
-import json
-from dataclasses import dataclass
-import acp
-from acp.schema import ToolCallStart
-import agent_comms.execution.agent_events as events
-from agent_comms.cli_bridges.codex_protocol import FileChange, UpdatedFile
-from agent_comms.cli_bridges.opencode_parts import ToolPart
-from agent_comms.cli_bridges.tool_calls import ToolCall
-from agent_comms.execution.acp import SdkSessionConnection
-from agent_comms.execution.agent_event_updates import AcpEventConsumer
-from agent_comms.execution.turn_item import NativeItemId
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import ToolCallId
-from agent_comms.registry.thread_identity import UnobservedTools
+from agent_comms.storage.typed_table import RowNotFoundError
 from agent_comms.transcript.transcript_events import (
     ToolEndTranscript,
     ToolStartTranscript,
     TranscriptEvent,
 )
+from agent_comms.transport.connector import ConnectorSendTool
+from agent_comms.transport.connector_caller import DirectorCaller, UiCaller, UiReadCaller
+from agent_comms.transport.connector_profile import (
+    MCP_PATH,
+    BearerSecret,
+    EndpointRoute,
+    HttpsMcpEndpoint,
+    ResolvedRoute,
+    UiConnectionProfile,
+    UiCredential,
+)
+from agent_comms.transport.connector_server import Connector, ForkserverHelper, ObservationRelay
+from agent_comms.transport.connector_store import ConnectorStore, UiReadAccess
+from agent_comms.transport.core_access import LocalCoreAccess
+from agent_comms.transport.held_ui_profiles import (
+    HeldUiProfiles,
+    MisdirectedProfile,
+    OpenableProfile,
+)
+from agent_comms.transport.mcp_wire import ToolsCallReply, ToolsCallResult
 from agent_comms.transport.native_tools import (
     BashTool,
     CodingTool,
@@ -83,97 +91,21 @@ from agent_comms.transport.native_tools import (
     ReadTool,
     WriteTool,
 )
-from agent_comms.transport.tool_declaration import (
-    EditAction,
-    ExecuteAction,
-    NativeRequestTools,
-    OtherAction,
-    ReadAction,
-    ReplacementEdit,
-    SearchAction,
-    ToolDeclaration,
-    UndeclaredTool,
-)
-from agent_comms.transport.tool_declaration import SelectedToolDenied
-from agent_comms.transport.tool_request import NativeToolRequest
-from agent_comms.transport.tools.send import CommsSendTool
-from conftest import transcript_records
-from delivery_owner_fixture import canonical_agent
-from agent_comms.messaging.messages import CommittedMessageError
-from agent_comms.transport.connector import ConnectorSendTool
-from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.planning.owner_requests import RequestDirective
-from agent_comms.storage.typed_table import RowNotFoundError
-from agent_comms.transport.connector_caller import DirectorCaller
-from goal_owner_fixture import canonical_goal_wire
-import socket
-import time
-from aiohttp import ClientTimeout, web
-from aiohttp.test_utils import TestServer
-from agent_comms.transport.connector_profile import EndpointRoute, ResolvedRoute
-from agent_comms.transport.connector_server import Connector
 from agent_comms.transport.remote_core import (
     ConnectorClient,
     ConnectorObservationPeer,
+    ConnectorObserverClosed,
     ObservationRetired,
+    ServiceFailed,
 )
-from agent_comms.ui_model.observation import (
-    ObservationProcess,
-    ObserveSidebar,
-    SidebarResult,
-    ViewerEnd,
-)
-from agent_comms.ui_model.observation_wire import ConnectionClosed, ServiceReported
-from agent_comms.cli_verbs.cli_commands import ThreadArchivedResult
-from agent_comms.messaging.channels import Channel
-from agent_comms.messaging.published_message import MessagePublished
+from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.served_tools.served import (
     CommsAuthoredTaskTool,
     ServedCommsArchiveTool,
     ServedCommsDecisionTool,
 )
-from agent_comms.transport.tool_request import HumanToolRequest, PublishingToolRequest, ServedRequest
-from agent_comms.transport.tool_result import ToolResult
-from agent_comms.transport.tools.commands import TaskPublished
-from agent_comms.transport.tools.orders import (
-    CommsBoardTool,
-    TeamBoard,
-)
-from agent_comms.transport.tools.sidebar import (
-    ChannelOrderSet,
-    CommsSortChannelsTool,
-    CommsSortChannelTool,
-    CommsUserSendTool,
-)
-from dataclasses import replace
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import RootId, UiGrantId
-from agent_comms.transport.connector_profile import (
-    MCP_PATH,
-    BearerSecret,
-    HttpsMcpEndpoint,
-    UiConnectionProfile,
-    UiCredential,
-)
-from agent_comms.transport.held_ui_profiles import (
-    HeldUiProfiles,
-    MisdirectedProfile,
-    OpenableProfile,
-)
-from agent_comms.transport.tailnet_buses import PeerHoldsBus, TailnetPeer
-from agent_comms.transport.tailnet_profiles import (
-    HoldingPeerProfile,
-    OfferedPeerProfile,
-    PeerAnsweredNothing,
-    PeerRefusedProfile,
-    TailnetProfiles,
-)
+from agent_comms.transport.served_tools.served import ServedCommsDiscoverTool as CommsDiscoverTool
 from agent_comms.transport.served_tools.served_tailnet import HostTailnetProfiles
-import subprocess
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import UiGrantId
-from agent_comms.transport.connector_caller import UiCaller, UiReadCaller
-from agent_comms.transport.core_access import LocalCoreAccess
 from agent_comms.transport.tailnet_buses import (
     NamedHost,
     PeerBus,
@@ -185,16 +117,68 @@ from agent_comms.transport.tailnet_buses import (
     TailnetBuses,
     TailnetPeer,
 )
-from agent_comms.transport.tailnet_profiles import AskedPeer, PeerRefusedProfile, TailnetProfiles
-from agent_comms.transport.tool_request import ServedRequest
+from agent_comms.transport.tailnet_profiles import (
+    AskedPeer,
+    HoldingPeerProfile,
+    OfferedPeerProfile,
+    PeerAnsweredNothing,
+    PeerRefusedProfile,
+    TailnetProfiles,
+)
+from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller
+from agent_comms.transport.tool_declaration import (
+    EditAction,
+    ExecuteAction,
+    NativeRequestTools,
+    OtherAction,
+    ReadAction,
+    ReplacementEdit,
+    SearchAction,
+    SelectedToolDenied,
+    ToolDeclaration,
+    UndeclaredTool,
+)
+from agent_comms.transport.tool_invocation import invoke_tool
+from agent_comms.transport.tool_request import (
+    HumanToolRequest,
+    NativeToolRequest,
+    PublishingToolRequest,
+    ServedRequest,
+)
+from agent_comms.transport.tool_result import ToolResult
+from agent_comms.transport.tools.commands import NamedToolLookup, SearchToolLookup, TaskPublished
+from agent_comms.transport.tools.goals import CommsGoalTool, CommsResumeGoalTool
+from agent_comms.transport.tools.orders import (
+    CommsBoardTool,
+    TeamBoard,
+)
+from agent_comms.transport.tools.send import CommsSendTool
+from agent_comms.transport.tools.sidebar import (
+    ChannelOrderSet,
+    CommsSortChannelsTool,
+    CommsSortChannelTool,
+    CommsUserSendTool,
+)
 from agent_comms.transport.tools.tailnet import (
     CommsTailnetBusesTool,
     CommsTailnetProfileTool,
     TailnetBusesRead,
 )
+from agent_comms.ui_model.observation import (
+    ObservationProcess,
+    ObservationRequest,
+    ObserveSidebar,
+    ServiceResult,
+    SidebarResult,
+    ViewerEnd,
+)
+from agent_comms.ui_model.observation_service import OBSERVATION_PRELOAD_MODULE
+from agent_comms.ui_model.observation_wire import ConnectionClosed, PeerClosed, ServiceReported
 from agent_comms_hooks import ToolRefusedError
-from typing import get_args
-
+from bus_record_fixture import prepare_native_comms
+from conftest import transcript_records
+from delivery_owner_fixture import canonical_agent
+from goal_owner_fixture import canonical_goal_wire
 
 # --- test_connector_observe.py ---
 
@@ -1150,7 +1134,9 @@ async def test_the_selected_core_performs_discovery(comms, tmp_path, monkeypatch
     """Discovery runs wherever the read is answered, which is the selected Core and not the
     asking process. Replacing `seen` here therefore cannot reach it: the answer comes back
     from the child's own probe, which is the whole claim in this test's name."""
-    import os, shutil
+    import os
+    import shutil
+
     from conftest import ui_core_reads
     if shutil.which("tailscale") is None:
         fake_bin = tmp_path / "fake-tailscale-bin"

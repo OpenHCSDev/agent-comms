@@ -8,6 +8,10 @@ from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Active
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.coordination.assignment_states import (
     DeferredAssignment,
     FailedAssignment,
@@ -17,33 +21,34 @@ from agent_comms.coordination.cohort_schema import CohortTable
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.durable_turn import DurableTurn
 from agent_comms.coordination.errors import IdentityConflict, RetryScheduled, StaleFence
+from agent_comms.coordination.participant_owner import ParticipantOwner
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.execution.native_entries import NativeEvidenceScope
-from agent_comms.coordination.participant_owner import ParticipantOwner
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_input_record import (
     FullNativeExecution,
     NativeInputExecution,
     NativeInputIdentity,
+    NativeInputRecord,
+    NativeRuntimeTable,
     TriageNativeExecution,
 )
 from agent_comms.execution.native_prompt_binding import (
     expected_prompt_matches_journal,
     native_request_digest,
 )
-from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.native_session_files import NativeSessionFiles
-from agent_comms.execution.reservation_rules import ReservationRule, ReservationViolationError
+from agent_comms.execution.reservation_rules import (
+    ReservationRule,
+    ReservationViolationError,
+    RuleCheck,
+)
 from agent_comms.execution.selected.triage import DecidedTriageRecord, SelectedTriage
 from agent_comms.execution.turn_failure import TurnFailure
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import InputId, RootId, ThreadLookup
-from python_introspect.nominal.lifecycle_capability import Active
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.storage.typed_table import SqlValue, TypedRow
-from agent_comms.execution.native_input_record import NativeInputRecord
-from agent_comms.execution.reservation_rules import RuleCheck
+
 
 @dataclass(frozen=True, kw_only=True)
 class NativeIdentityCheck(RuleCheck):

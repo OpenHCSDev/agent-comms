@@ -13,8 +13,6 @@ from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-
-from agent_comms.execution.agent_event import AgentEvent as AgentEvent
 from agent_comms.execution.acp_failure import (
     NativeTurnOutcome,
     NoRetry,
@@ -22,6 +20,8 @@ from agent_comms.execution.acp_failure import (
     SuccessfulNativeTurnOutcome,
     UnresolvedNativeTurnOutcome,
 )
+from agent_comms.execution.agent_event import AgentEvent as AgentEvent
+from agent_comms.execution.context_sizes import ContextSizes
 from agent_comms.execution.failure_source import (
     FailureSource,
     UnrecordedFailureSource,
@@ -29,14 +29,12 @@ from agent_comms.execution.failure_source import (
 from agent_comms.execution.input_attempt import InputAttempt
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_output import NativeOutputLocation, NativeRecordLocation
-from agent_comms.execution.context_sizes import ContextSizes
 from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.execution.pi_vocabulary import (
     CompactionReason,
     LiveEditCompactionReason,
     UnknownCompactionReason,
 )
-from agent_comms.execution.turn_phase import TurnPhase
 from agent_comms.execution.pi_wire import (
     McpLiveAcknowledgement,
     PiDiagnostic,
@@ -49,6 +47,7 @@ from agent_comms.execution.tool_results import NoSentMessage, NoToolDiff, ToolDi
 from agent_comms.execution.turn_failure import NoTurnFailure, TurnFailure
 from agent_comms.execution.turn_goal_account import OriginGoalSettlement, VerifiedGoalSettlement
 from agent_comms.execution.turn_item import UsageChargeId
+from agent_comms.execution.turn_phase import TurnPhase
 from agent_comms.execution.turn_terminal import FailedGoalTurn
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
@@ -56,9 +55,9 @@ from agent_comms.nominal.field_codec import (
     ToolCallId,
     TurnId,
 )
+from agent_comms.team.deal_contracts import RedealsContract as Redeals
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_declaration import OtherAction, ToolAction, ToolDeclaration
-from agent_comms.team.deal_contracts import RedealsContract as Redeals
 
 
 class InputEventState(ABC):

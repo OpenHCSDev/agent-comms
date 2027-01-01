@@ -8,13 +8,14 @@ from pathlib import Path
 from typing import Annotated
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
 
 from agent_comms.cli_support.checkout_grant import AddCheckoutOperation
 from agent_comms.cli_verbs.goal_checkout import GoalCheckoutCliCommand
+from agent_comms.cli_verbs.repositories import RepositoriesCliCommand
 from agent_comms.cli_verbs.select_checkout import SelectCheckoutCliCommand
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError
-from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_checks import OrderCheck
@@ -36,15 +37,20 @@ from agent_comms.projects.checkout_allocations import (
 )
 from agent_comms.projects.checkouts import Checkout, DetachedStart
 from agent_comms.projects.commit_graph import CheckoutHistory
-from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.git_errors import GitCommandError
+from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.repository_sources import LocalRepositorySource
 from agent_comms.projects.shell_effects import (
+    AllocateStorageEffect,
+    BuildStorageEffect,
     CreateCheckoutStorageEffect,
+    ForbiddenRepositoryStorageEffect,
+    ForbiddenStorageEffect,
     RemoveCheckoutStorageEffect,
-    shell_storage_effects, ForbiddenStorageEffect, BuildStorageEffect, AllocateStorageEffect, ForbiddenRepositoryStorageEffect, WriteStorageEffect,
+    WriteStorageEffect,
+    shell_storage_effects,
 )
 from agent_comms.projects.storage_projection import StorageProjection, StorageProjectionReadings
 from agent_comms.registry.registry_document import RegisteredTeamProject
@@ -62,7 +68,6 @@ from agent_comms.team.standing_rules import StorageHomeMissing
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_declaration import SelectedToolDenied, StorageDenied
 from source_revision_fixture import SourceRepository
-from agent_comms.cli_verbs.repositories import RepositoriesCliCommand
 
 
 def test_memory_cleanup_candidates_are_admitted_only_when_memory_is_low(
@@ -201,12 +206,12 @@ def test_private_projection_uses_new_field_declarations_without_another_roster(t
 
 
 def test_home_disk_limit_reads_storage_allocation_floor(tmp_path):
-    from agent_comms.resources.limit import Act, Attention, Healthy
     from agent_comms.resources.cli import (
-        DiskObservation,
         GIB,
+        DiskObservation,
         HomeDiskLimit,
     )
+    from agent_comms.resources.limit import Act, Attention, Healthy
 
     floor = StorageRule.load(tmp_path).floor_gib
     limit = HomeDiskLimit(root=tmp_path)

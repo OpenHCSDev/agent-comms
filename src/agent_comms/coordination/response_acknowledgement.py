@@ -8,13 +8,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Self
 
-from agent_comms.coordination.contracts import (
-    MAX_IDENTIFIER_CHARS,
-    require_bounded,
-    require_nonempty,
-    validate_execution_id,
-)
-from agent_comms.errors import RelationViolationError
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
@@ -22,8 +15,16 @@ from python_introspect.nominal.field_codec import (
     RecordMember,
     SubclassUnion,
 )
-from agent_comms.nominal.field_codec import RootId
 from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.coordination.contracts import (
+    MAX_IDENTIFIER_CHARS,
+    require_bounded,
+    require_nonempty,
+    validate_execution_id,
+)
+from agent_comms.errors import RelationViolationError
+from agent_comms.nominal.field_codec import RootId
 
 
 def _canonical(value: object) -> bytes:

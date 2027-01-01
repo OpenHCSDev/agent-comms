@@ -19,8 +19,8 @@ from pathlib import Path, PurePosixPath
 from typing import ClassVar, get_args, get_origin
 
 from metaclass_registry.declared_family import DeclaredFamily
-
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.planning.phase_evidence_ast import (
     Census,
     Declaration,
@@ -41,8 +41,6 @@ from agent_comms.planning.phase_evidence_declarations import (
     PlanReadingContract,
 )
 from agent_comms.projects.repo import Repo
-
-
 
 
 @dataclass(frozen=True)

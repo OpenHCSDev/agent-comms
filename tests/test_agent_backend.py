@@ -11,20 +11,21 @@ from types import SimpleNamespace
 
 import pytest
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 import agent_comms.execution.agent_backend as ab
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.cli_inbox_backend import CliInboxBackend, CliInboxRuntime
+from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
+from agent_comms.execution.persistent_pi_session import PersistentPiSession
+from agent_comms.execution.pi_durable_backend import PiDurableBackend
 from agent_comms.execution.pi_native_backend import (
     PI_0_85_1_EVENT_KINDS,
     PiNativeBackend,
     PiSessionFile,
 )
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.cli_inbox_backend import CliInboxBackend, CliInboxRuntime
-from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
-from agent_comms.execution.persistent_pi_session import PersistentPiSession
-from agent_comms.execution.pi_durable_backend import PiDurableBackend
 from agent_comms.execution.session_file import NoSessionFile, RegistrySessionLocation
 from agent_comms.execution.turn_inbox import (
     InputContent,
@@ -33,7 +34,6 @@ from agent_comms.execution.turn_inbox import (
     SteerInputPolicy,
 )
 from agent_comms.execution.unstarted_runtime import UnstartedRuntime
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AcpSessionId, InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel

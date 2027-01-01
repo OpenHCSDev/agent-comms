@@ -12,8 +12,8 @@ from typing import ClassVar
 
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import NonnegativePiCount, PiCount, UnreportedCount
-from agent_comms.nominal.field_codec import MalformedRecord, MessageId
 from agent_comms.nominal.compact_text import FieldCodec
+from agent_comms.nominal.field_codec import MalformedRecord, MessageId
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.rule_probes import Probe, ProbeContext
 from agent_comms.storage.locked_store import DependentLockedStore

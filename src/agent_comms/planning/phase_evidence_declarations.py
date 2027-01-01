@@ -7,7 +7,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from itertools import batched
 from pathlib import Path, PurePosixPath
-from typing import ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
@@ -24,6 +24,9 @@ from agent_comms.planning.phase_evidence_ast import (
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.projects.repo import Repo
+
+if TYPE_CHECKING:
+    from agent_comms.planning.orders import Todo
 
 
 class PlanReadingContract(ABC):

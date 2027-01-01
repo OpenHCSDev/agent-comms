@@ -6,14 +6,13 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.team.team_comms import TeamComms
 from agent_comms.installer.build_identity import (
     ApplicationTarget,
     InstalledBuild,
     RuntimeApplicationTarget,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import OrderId
 from agent_comms.planning.delivery_evidence import TodoProblems
 from agent_comms.planning.goals import Goal
@@ -30,17 +29,18 @@ from agent_comms.planning.orders import (
     CorrectCheckTodo,
     CorrectRunTodo,
     DeliverTodo,
-    RecordRunTodo,
     MeasuredReview,
     OrderCompletion,
     OrderProgress,
     ProgressRead,
+    RecordRunTodo,
     ServeTodo,
     Todo,
     TodoOperation,
 )
 from agent_comms.planning.progress_claims import ProgressClaim
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.team.team_comms import TeamComms
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.bus_contracts import TeamBusContext
 from agent_comms.transport.request import tool_field

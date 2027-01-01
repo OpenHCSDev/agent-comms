@@ -3,12 +3,23 @@ from __future__ import annotations
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from functools import cached_property
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    NullMember,
+    RecordMember,
+    SingleFieldValue,
+    SubclassUnion,
+    WireOmitDefault,
+    WireTransient,
+    boundary_decoder,
+)
+from python_introspect.nominal.lifecycle_capability import Executing, LifecycleCapability
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
@@ -21,18 +32,7 @@ from agent_comms.messaging.routing import (
     NoTurnRouting,
     Routing,
 )
-from python_introspect.nominal.field_codec import (
-    FieldCodec,
-    NullMember,
-    RecordMember,
-    SingleFieldValue,
-    SubclassUnion,
-    WireOmitDefault,
-    WireTransient,
-    boundary_decoder,
-)
 from agent_comms.nominal.field_codec import TurnId
-from python_introspect.nominal.lifecycle_capability import Executing, LifecycleCapability
 from agent_comms.planning.goal_mutation import GoalTurnProjection
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.thread_identity import (

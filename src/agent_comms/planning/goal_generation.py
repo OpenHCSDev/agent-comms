@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from sqlite3 import Connection
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import Complete, Failed, Terminal
 
 from agent_comms.errors import GoalRefused, StaleAttemptError, UnresolvedAttemptError
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit, NoLaunchPermit
 from agent_comms.nominal.field_codec import AttemptId, NoAttemptId
-from python_introspect.nominal.lifecycle import LifecycleState
-from python_introspect.nominal.lifecycle_capability import Complete, Failed, Terminal
 from agent_comms.planning.attempt_resolution import WorkDecision
 from agent_comms.planning.goal_attempt_phase import FailedAttempt, GoalAttemptPhase
 from agent_comms.planning.goal_failure_observation import (
@@ -19,7 +19,13 @@ from agent_comms.planning.goal_failure_observation import (
     GoalFailureEvidence,
     NoFailedTurnEvidence,
 )
-from agent_comms.planning.goal_mutation import GoalGenerationChanges, GoalGenerationGrants, GoalGenerationProjection, GoalGenerationRead, GoalReadyGrantSource
+from agent_comms.planning.goal_mutation import (
+    GoalGenerationChanges,
+    GoalGenerationGrants,
+    GoalGenerationProjection,
+    GoalGenerationRead,
+    GoalReadyGrantSource,
+)
 
 
 @dataclass(frozen=True)

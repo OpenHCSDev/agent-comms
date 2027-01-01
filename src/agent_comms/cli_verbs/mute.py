@@ -10,9 +10,10 @@ import time
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_result import CliResult
 from python_introspect.nominal.field_codec import Argument, FieldCodec, Normalize
+
+from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.waking.mute_ledger import MuteLedger
 

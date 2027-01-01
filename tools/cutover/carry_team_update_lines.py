@@ -14,11 +14,11 @@ from typing import ClassVar, Self
 
 from cutover.carry_team_observations import TeamObservations
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.installer.probes.carry import Carried, Carry
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.messages import Message
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import RootFile
 from agent_comms.task_attachments.team_pings import (

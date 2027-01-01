@@ -6,7 +6,6 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Self
 
-from agent_comms.execution.launch_runtime import TagListText
 from python_introspect.nominal.field_codec import (
     DeclaredWireType,
     FieldCodec,
@@ -14,6 +13,8 @@ from python_introspect.nominal.field_codec import (
     RecordMember,
     SubclassUnion,
 )
+
+from agent_comms.execution.launch_runtime import TagListText
 
 
 class TagChoice(SubclassUnion, affix="Tags"):

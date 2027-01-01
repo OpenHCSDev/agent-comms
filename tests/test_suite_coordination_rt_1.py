@@ -1,75 +1,22 @@
 """Consolidated coordination behavioral regression suite (13 modules, 41 tests)."""
 
-import pytest
-from agent_comms.comms import wire
-from agent_comms.coordination.cohort import sealed_cohort_assignments
-from agent_comms.coordination.cohort import DrainRecipient
-from agent_comms.coordination.cohort_schema import AcceptanceFrontier
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.tables.participants import Participants
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_status import StoppedThreadStatus
-from agent_comms.registry.threads import NativeThread
-from bus_record_fixture import prepare_native_comms
 import importlib
 import io
+import os
 import pickle
 import pkgutil
+import sqlite3
 import subprocess
-import agent_comms
-from agent_comms.coordination.errors import CommandFailure
-from agent_comms.projects.git_errors import FailedGitCommand
-from agent_comms.transport.request import RemoteReadUnavailable
-from agent_comms.coordination.assignment_states import (
-    AssignmentState,
-    EngagedAssignment,
-    FailedAssignment,
-    FullPendingAssignment,
-)
-from agent_comms.coordination.attempt_states import SucceededAttempt
-from agent_comms.coordination.errors import CoordinationError
-from agent_comms.coordination.execution_states import (
-    ActiveExecution,
-    PendingExecution,
-    QueuedExecution,
-    UnstartedExecution,
-)
-from agent_comms.coordination.obligation_states import (
-    PublishedResponse,
-    ResponseState,
-    SilentResponse,
-)
-from agent_comms.coordination.reason_codes import NoReasonCode
-from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
-from agent_comms.coordination.tables.executions import (
-    ExecutionRecord,
-    WireOrigin,
-)
-from agent_comms.coordination.tables.responses import ResponseObligation
+import sys
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, closing
+from dataclasses import dataclass, replace
+from functools import partial
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
 from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import AssignmentId, MessageId
-from python_introspect.nominal.lifecycle_capability import Failed
-from agent_comms.waking.wake_policy import BoundedTriageWake, FullWake, MessageAudience
-from bus_record_fixture import OWNER_LOOKUP
-from dataclasses import replace
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.coordination.errors import CoordinationError, IdentityConflict
-from agent_comms.coordination.participant_store import ParticipantStore
-from agent_comms.coordination.session import CoordinationSession
-from agent_comms.registry.thread_identity import (
-    AgentThreadRole,
-    UserThreadRole,
-)
-from agent_comms.registry.thread_text import GivenThreadText
-from bus_record_fixture import UNRELATED_LOOKUP
-from agent_comms.coordination.assignment_states import AssignmentState
-from agent_comms.coordination.attempt_states import AttemptState
-from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.coordination.execution_states import ExecutionState
-from agent_comms.coordination.obligation_states import PendingResponse, ResponseState
-from agent_comms.coordination.recovery_states import RecoveryCondition
-from agent_comms.execution.pi_vocabulary import PiStopReason
-from agent_comms.execution.turn_lease import TurnDeclaration
 from python_introspect.nominal.lifecycle_capability import (
     Active,
     Complete,
@@ -82,102 +29,140 @@ from python_introspect.nominal.lifecycle_capability import (
     Terminal,
     Unresolved,
 )
-from agent_comms.planning.goal_generation import GenerationState
-from agent_comms.planning.goal_states import GoalState
-from test_coordination_store import ready, started
-import sqlite3
-from agent_comms.execution.process_identity import NoProcess
-from agent_comms.execution.selected.claim import publish_selected_resource_claim
-from agent_comms.messaging.bus import Bus
-from agent_comms.messaging.envelope_claim_transitions import ExistingFileClaim
-from test_claim_bus_read import selected_turn, settle_failed
-from test_coordination_store import final_evidence, ready, started
-import sys
-from functools import partial
 from xdist.remote import setproctitle
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.owner_lifecycle import OwnerRestartSelection
-from agent_comms.transport.owner_requests import RetainedOwnerLaunch
-from delivery_owner_fixture import canonical_agent, start_headless_owner
-from agent_comms.coordination.errors import SchemaVersionError
-from bus_history import read_history
-from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager, closing
-from dataclasses import dataclass, replace
-from pathlib import Path
-from uuid import uuid4
+
+import agent_comms
 from agent_comms.cli_bridges.claude import ClaudeBridge
 from agent_comms.cli_bridges.codex import CodexBridge
 from agent_comms.cli_bridges.delivery_outcome import EmittedOutcome
 from agent_comms.cli_bridges.harness_delivery_states import ReceivingMonitor
+from agent_comms.comms import wire
 from agent_comms.coordination.assignment_states import (
+    AssignmentState,
+    EngagedAssignment,
+    FailedAssignment,
     FullPendingAssignment,
     TriagePendingAssignment,
 )
 from agent_comms.coordination.attempt_start import AttemptStart
+from agent_comms.coordination.attempt_states import AttemptState, SucceededAttempt
+from agent_comms.coordination.cohort import (
+    DrainRecipient,
+    pending_sealed_assignments,
+    sealed_cohort_assignments,
+)
+from agent_comms.coordination.cohort_schema import AcceptanceFrontier
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import CoordinationStore, ReadableStore
+from agent_comms.coordination.errors import (
+    CommandFailure,
+    CoordinationError,
+    IdentityConflict,
+    SchemaVersionError,
+)
+from agent_comms.coordination.execution_states import (
+    ActiveExecution,
+    ExecutionState,
+    PendingExecution,
+    QueuedExecution,
+    UnstartedExecution,
+)
+from agent_comms.coordination.obligation_states import (
+    PendingResponse,
+    PublishedResponse,
+    ResponseState,
+    SilentResponse,
+)
 from agent_comms.coordination.owner_fence import prepare_fence_token
 from agent_comms.coordination.participant_store import ParticipantRows, ParticipantStore
-from agent_comms.coordination.reason_codes import GivenReasonCode, NoDetail
-from agent_comms.coordination.recovery_states import ModelStalledRecovery
-from agent_comms.coordination.tables.assignments import WakeAssignment
+from agent_comms.coordination.reason_codes import GivenReasonCode, NoDetail, NoReasonCode
+from agent_comms.coordination.recovery_states import ModelStalledRecovery, RecoveryCondition
+from agent_comms.coordination.session import CoordinationSession, NativeCapture
+from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
 from agent_comms.coordination.tables.executions import (
     AcpOrigin,
     CurrentExecutions,
     ExecutionRecord,
+    WireOrigin,
 )
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.coordination.tables.participants import OwnerGenerations, Participants
 from agent_comms.coordination.tables.recovery import RecoveryAudit
+from agent_comms.coordination.tables.responses import ResponseObligation
+from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.context_provenance import FileProvenance, UnattributedProvenance
+from agent_comms.execution.cursor_owner import UnstartedCursor
+from agent_comms.execution.native_arguments import (
+    ConfiguredProvider,
+    NativeArguments,
+    NoSelectedModel,
+)
 from agent_comms.execution.native_input_record import FullNativeExecution, TriageNativeExecution
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
+from agent_comms.execution.owner_lifecycle import OwnerRestartSelection
+from agent_comms.execution.pi_vocabulary import PiStopReason
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.proven_source_coverage import SourceCoverage, SourcePrefix
+from agent_comms.execution.selected.claim import publish_selected_resource_claim
+from agent_comms.execution.selected.participant import SelectedParticipant
 from agent_comms.execution.triage_native_sources import TriageNativeSource
+from agent_comms.execution.turn_context import (
+    ContextSpan,
+    ContributionCoordinates,
+    SystemLayerSegment,
+)
+from agent_comms.execution.turn_lease import TurnDeclaration
+from agent_comms.messaging.bus import Bus, BusRecord, PrivateRecord, PublicRecord
+from agent_comms.messaging.bus_source_page import CoveragePage
+from agent_comms.messaging.envelope_claim_transitions import ExistingFileClaim
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     MessageId,
     ThreadLookup,
     TranscriptRecordIdText,
 )
+from agent_comms.planning.goal_generation import GenerationState
+from agent_comms.planning.goal_states import GoalState
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.git_errors import FailedGitCommand
+from agent_comms.registry.thread_identity import (
+    AgentThreadRole,
+    UserThreadRole,
+)
+from agent_comms.registry.thread_model import DeclaredModel
+from agent_comms.registry.thread_status import StoppedThreadStatus
+from agent_comms.registry.thread_text import GivenThreadText
+from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.typed_table import (
     AttachedPracticeRebuild,
     NoDelete,
     TypedTable,
     UnallocatedRowId,
 )
-from agent_comms.waking.wake_policy import FullWake, MessageAudience
+from agent_comms.transport.owner_requests import RetainedOwnerLaunch
+from agent_comms.transport.request import RemoteReadUnavailable
+from agent_comms.waking.wake_policy import BoundedTriageWake, FullWake, MessageAudience
+from agent_comms.working_memory.working_memory_labels import JevClassifier
+from bus_history import read_history
 from bus_record_fixture import (
     FIRST_INPUT_ID,
+    OWNER_LOOKUP,
     RECIPIENT_LOOKUP,
     SECOND_INPUT_ID,
     THIRD_INPUT_ID,
+    UNRELATED_LOOKUP,
     prepare_native_comms,
+    record_from,
 )
-import os
-from agent_comms.coordination.cohort import pending_sealed_assignments
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.selected.participant import SelectedParticipant
-from agent_comms.registry.thread_model import DeclaredModel
 from conftest import accept_initial, publish_initial
-from agent_comms.coordination.session import NativeCapture
-from agent_comms.execution.cursor_owner import UnstartedCursor
-from agent_comms.execution.proven_source_coverage import SourceCoverage, SourcePrefix
-from agent_comms.messaging.bus import BusRecord, PrivateRecord, PublicRecord
-from agent_comms.messaging.bus_source_page import CoveragePage
-from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import ThreadLookup
-from bus_record_fixture import prepare_native_comms, record_from
-from agent_comms.execution.native_arguments import NativeArguments, ConfiguredProvider, NoSelectedModel
-from agent_comms.coordination.database import ReadableStore
-from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
-from agent_comms.execution.context_provenance import FileProvenance, UnattributedProvenance
-from agent_comms.execution.turn_context import (
-    ContextSpan,
-    ContributionCoordinates,
-    SystemLayerSegment,
-)
-from agent_comms.working_memory.working_memory_labels import JevClassifier
+from delivery_owner_fixture import canonical_agent, start_headless_owner
+from test_claim_bus_read import selected_turn, settle_failed
+from test_coordination_store import final_evidence, ready, started
 from working_memory_fixture import local_system
-
 
 # --- test_channel_participant_registration.py ---
 

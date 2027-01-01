@@ -6,43 +6,43 @@ import logging
 import os
 import re
 import shlex
+import shutil
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from functools import reduce
-import shutil
 from pathlib import Path
-from typing import Any, TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.execution.context_sizes import ContextSizes
-from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.provider_account import (
-    AccountCredentialScope,
-    AntigravityAccountStorage,
-    DEFAULT_PROVIDER_ACCOUNT,
-    LoginAction,
-    PiAccountStorage,
-    ProviderAccount,
-    ProviderAccountStorage,
-    SignInAction,
-)
-from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice, ThinkingLevel
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
     SingleFieldValue,
     SubclassUnion,
 )
-from agent_comms.transport.native_tool_mode import NativeToolMode
+
+from agent_comms.coordination.errors import IdentityConflict
+from agent_comms.execution.context_sizes import ContextSizes
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice, ThinkingLevel
+from agent_comms.execution.provider_account import (
+    DEFAULT_PROVIDER_ACCOUNT,
+    AccountCredentialScope,
+    AntigravityAccountStorage,
+    LoginAction,
+    PiAccountStorage,
+    ProviderAccount,
+    ProviderAccountStorage,
+    SignInAction,
+)
 from agent_comms.team.deal_contracts import UndealtContract as UndealtRecord
+from agent_comms.transport.native_tool_mode import NativeToolMode
 
 if TYPE_CHECKING:
-    from agent_comms.execution.owner_lifecycle import OwnerLifecycle
     from agent_comms.execution.channel_coding_tools import CodingToolOwner
+    from agent_comms.execution.owner_lifecycle import OwnerLifecycle
     from agent_comms.registry.thread_model import ThreadModel
 
 logger = logging.getLogger(__name__)

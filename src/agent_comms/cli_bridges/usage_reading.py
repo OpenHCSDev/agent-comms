@@ -11,9 +11,9 @@ from typing import Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import Field, PlainSerializer, ValidateAs
+from python_introspect.nominal.field_codec import NominalSpelling, NominalText
 
 from agent_comms.cli_bridges.wire_models import DeclaredModel, WireModel, _WireFamilyMeta
-from python_introspect.nominal.field_codec import NominalSpelling, NominalText
 from agent_comms.storage.recorded_time import RecordedEventTime
 
 

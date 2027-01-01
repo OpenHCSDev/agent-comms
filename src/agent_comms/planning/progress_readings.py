@@ -12,9 +12,9 @@ from typing import (
 
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import DisclosedRecord, DisclosureIdentity
 
 from agent_comms.execution.child_outcome import CheckPrinted, CountPrinted, NoIntegerPrinted
-from python_introspect.nominal.field_codec import DisclosedRecord, DisclosureIdentity
 from agent_comms.storage.recorded_time import RecordedEventTime
 
 

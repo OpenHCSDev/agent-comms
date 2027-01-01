@@ -11,9 +11,6 @@ from pathlib import Path
 from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_result import CliResult
 from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
@@ -21,6 +18,9 @@ from python_introspect.nominal.field_codec import (
     PathText,
 )
 from python_introspect.nominal.lifecycle_capability import Complete
+
+from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.planning.goals import Goal
 from agent_comms.planning.orders import Todo
 from agent_comms.projects.checkout_allocations import StorageRule

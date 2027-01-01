@@ -8,11 +8,11 @@ import pytest
 from metaclass_registry import DuplicateRegistryKeyError
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredOrder, RegisteredFamily
 
+from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.execution.acp_failure import ACPFailure
 from agent_comms.execution.native_input_record import NativeInputExecution
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.planning.orders import FoundProgress
-from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 
 
 def test_module_owned_name_lookup_imports_only_its_original_module(tmp_path):

@@ -7,10 +7,10 @@ from contextlib import AsyncExitStack
 from dataclasses import dataclass
 
 from aiohttp import WSMsgType, web
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.pty_process import PtyProcess
 from agent_comms.execution.terminal_invocation import TerminalInvocation
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.terminal_wire import (
     ExitedTerminalOutput,
     TerminalGeometry,

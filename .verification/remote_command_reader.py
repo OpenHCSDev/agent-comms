@@ -1,8 +1,9 @@
 """Read exact native-command scope in a cold provider-free HUD process."""
 import importlib.abc
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
+
 
 class AbsentProvider(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
@@ -11,9 +12,10 @@ class AbsentProvider(importlib.abc.MetaPathFinder):
         return None
 
 sys.meta_path.insert(0, AbsentProvider())
-from agent_comms.team import team_hud
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.planning.orders import OperationScope, RemoteCommandOperationScope
+from agent_comms.team import team_hud
 
 wire = json.loads(Path(sys.argv[1]).read_text())
 scope = FieldCodec.decode(OperationScope, wire)

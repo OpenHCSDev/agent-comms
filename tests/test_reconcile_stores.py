@@ -17,12 +17,12 @@ from pathlib import Path
 from typing import Annotated
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.codex import CodexBridge
 from agent_comms.cli_bridges.shared import BridgeDeliveryStore, BridgeStateTable
 from agent_comms.cli_verbs.cli_verb import CliCommand
-from agent_comms.cli_verbs.planned_reconcile import PlannedStoresResult
-from agent_comms.cli_verbs.planned_reconcile import PlannedReconcileCliCommand
+from agent_comms.cli_verbs.planned_reconcile import PlannedReconcileCliCommand, PlannedStoresResult
 from agent_comms.cli_verbs.read_back import ReadBackCliCommand
 from agent_comms.cli_verbs.reconcile_stores import ReconcileStoresCliCommand
 from agent_comms.coordination.cohort_schema import PrivateCoordinatorSchema
@@ -47,7 +47,6 @@ from agent_comms.messaging.messages import (
     ClaimOperations,
     HeldResources,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import ClaimId, MessageId
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import FailedTurnEvidence

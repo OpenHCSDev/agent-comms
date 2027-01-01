@@ -1,4 +1,5 @@
 from agent_comms.coordination.tables.notification_evidence import NotificationEvidenceRevision
+
 """Original nullable SQL groups cannot mint a partial recorded native reference."""
 
 
@@ -8,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.assignment_states import TriagePendingAssignment
 from agent_comms.coordination.errors import IdentityConflict, StaleFence
@@ -24,7 +26,6 @@ from agent_comms.execution.historical_native_inputs import (
     FullHistoricalNativeInput,
     TriageHistoricalNativeInput,
 )
-from agent_comms.execution.native_runtime_input import RecordedNativeClaim
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_input_record import (
     FullNativeExecution,
@@ -36,7 +37,11 @@ from agent_comms.execution.native_input_record import (
     UnrecordedNativeColumn,
     UnrecordedNativeInputReference,
 )
-from agent_comms.execution.native_runtime_input import CurrentNativeCursor, NativeRuntimeInput
+from agent_comms.execution.native_runtime_input import (
+    CurrentNativeCursor,
+    NativeRuntimeInput,
+    RecordedNativeClaim,
+)
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.proven_source_coverage import (
     InjectedInput,
@@ -50,7 +55,6 @@ from agent_comms.execution.selected.triage import (
     FullSelectedTriage,
     IgnoreSelectedTriage,
 )
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import (
     InputId,
     MessageId,

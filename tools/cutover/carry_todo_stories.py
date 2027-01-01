@@ -8,8 +8,9 @@ from __future__ import annotations
 from contextlib import closing
 from typing import ClassVar
 
-from agent_comms.installer.probes.carry import Carried, Carry
 from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.installer.probes.carry import Carried, Carry
 from agent_comms.planning.orders import (
     CheckedProblemOrder,
     OrderMessage,

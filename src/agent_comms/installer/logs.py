@@ -11,16 +11,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from python_introspect.nominal.field_codec import FieldCodec, Id128
+
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.refusals import UpgradeRefused
-from python_introspect.nominal.field_codec import FieldCodec, Id128
 from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.storage.store_files import AtomicFile
 from agent_comms_hooks.process_claim import (
     ClaimHeldError,
     ProcessSingleton,
 )
-from agent_comms.storage.store_files import AtomicFile
 
 
 @dataclass(frozen=True)

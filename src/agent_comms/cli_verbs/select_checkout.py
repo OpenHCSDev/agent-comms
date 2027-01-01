@@ -6,14 +6,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_support.checkout_grant import CheckoutResult
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
     Normalize,
     PathText,
 )
+
+from agent_comms.cli_support.checkout_grant import CheckoutResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.transport.tool_caller import ThreadCaller
 

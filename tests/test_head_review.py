@@ -12,12 +12,11 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, RecordProblems
 
 from agent_comms.comms import Comms
 from agent_comms.errors import TodoError
 from agent_comms.installer.build_identity import RepositoryCommit
-from agent_comms.projects.integration import IntegrationRun
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, RecordProblems
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_words import (
@@ -31,10 +30,10 @@ from agent_comms.planning.orders import (
     ClosedListedPullRequest,
     DraftListedPullRequest,
     GrownHeadVerdict,
-    MergedListedPullRequest,
     HeadReviewed,
     HeadVerdict,
     LinkedHeadReview,
+    MergedListedPullRequest,
     NoHeadOrder,
     OrderClaim,
     OrderHeadReview,
@@ -55,8 +54,8 @@ from agent_comms.planning.orders import (
 from agent_comms.planning.pull_requests import (
     ConflictMergeBlock,
     FailedCheckMergeBlock,
-    PullRequestLink,
     PullRequestCommit,
+    PullRequestLink,
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.closed_pull_requests import ClosedPullRequestWatch
@@ -70,6 +69,7 @@ from agent_comms.projects.head_review import (
     PullRequestHead,
     ReadPullRequestHead,
 )
+from agent_comms.projects.integration import IntegrationRun
 from agent_comms.projects.merge_review import MergeHeadReview, PromotedHeadReview
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import (

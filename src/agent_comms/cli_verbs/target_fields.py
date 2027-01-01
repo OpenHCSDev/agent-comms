@@ -5,11 +5,15 @@ from dataclasses import dataclass, field, replace
 from typing import cast
 
 from pydantic import JsonValue
-
-from agent_comms.execution.config_option import CatalogConfigOption, CatalogOffer, ConfigCatalogSource
-from agent_comms.installer.model_listing import CatalogChoice
 from python_introspect.nominal import field_codec
 from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.execution.config_option import (
+    CatalogConfigOption,
+    CatalogOffer,
+    ConfigCatalogSource,
+)
+from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.registry.thread_model import CatalogSelection
 
 

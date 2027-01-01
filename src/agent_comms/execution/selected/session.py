@@ -8,11 +8,12 @@ from dataclasses import (
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_comms.coordination.work import CoordinationWork
+from python_introspect.nominal.field_codec import boundary_decoder
+
 from agent_comms.coordination.errors import IdentityConflict
+from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.fresh_private_session import create_fresh_private_session
 from agent_comms.execution.launch_runtime import RestartEnvironment
-from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_arguments import (
     NativeArguments,
     NativeInputProofArgument,
@@ -24,7 +25,7 @@ from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.pi_vocabulary import ThinkingChoice
-from python_introspect.nominal.field_codec import boundary_decoder
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.storage.private_path import PrivateFileRole
 
 if TYPE_CHECKING:

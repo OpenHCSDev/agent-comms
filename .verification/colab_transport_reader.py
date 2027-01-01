@@ -1,8 +1,9 @@
 """Read the actual transport wire value with the host provider unavailable."""
 import importlib.abc
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
+
 
 class NoColabProvider(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
@@ -11,11 +12,12 @@ class NoColabProvider(importlib.abc.MetaPathFinder):
         return None
 
 sys.meta_path.insert(0, NoColabProvider())
-from agent_comms.team import team_hud
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import OperationScope, RemoteOperationScope
 from agent_comms.projects.remote_transport import ColabTransport
+from agent_comms.team import team_hud
 
 binding = FieldCodec.decode(ColabTransport, json.loads(Path(sys.argv[1]).read_text()))
 scope = RemoteOperationScope(operation=PlainText('Read declared remote transfer'),

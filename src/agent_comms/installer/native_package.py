@@ -23,13 +23,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal
 
-from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.installer.native_build_inputs import (
-    INPUTS_PREFIX,
-    NativeBuildInputs,
-    built_tree_pin,
-)
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
@@ -37,9 +30,17 @@ from python_introspect.nominal.field_codec import (
     Sha256Text,
     WireName,
 )
+from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.execution.host_platform import HostPlatform
+from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.installer.native_build_inputs import (
+    INPUTS_PREFIX,
+    NativeBuildInputs,
+    built_tree_pin,
+)
 from agent_comms.storage.private_path import PrivateDirectoryRole, TrustedAncestorRole
 from agent_comms.storage.store_files import AtomicFile
-from python_introspect.nominal.text_digest import TextDigest
 
 TREE_PREFIX = "# agent-comms-native-tree-v1 "
 

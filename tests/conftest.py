@@ -23,6 +23,7 @@ from threading import Thread
 
 import pytest
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, RecordedTimestamp
 
 # First: importing it removes the caller's repository from the environment before any git runs.
 import fixture_git  # noqa: F401
@@ -66,7 +67,6 @@ from agent_comms.messaging.messages import (
     MessageRole,
 )
 from agent_comms.messaging.publisher import OwnerPublisher, ParticipantPublisher
-from python_introspect.nominal.field_codec import FieldCodec, RecordedTimestamp
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.projects.checkout_allocations import StorageRule
@@ -831,6 +831,7 @@ def rollback_journal_coordination(path: Path) -> Path:
     """Seed or switch a coordinator file to rollback-journal mode (pre-8e11a456c9 CoordinatorWal)
     so BEGIN EXCLUSIVE excludes concurrent SQLite readers under StoreBusy."""
     from contextlib import closing as _closing
+
     from agent_comms.coordination.database import ReadableStore
 
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

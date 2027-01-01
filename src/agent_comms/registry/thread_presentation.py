@@ -19,6 +19,7 @@ from typing import (
 )
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 import agent_comms.registry.thread_presentation as thread_presentation
 from agent_comms.coordination.work import CoordinationWork
@@ -26,7 +27,6 @@ from agent_comms.errors import RelationViolationError, RouteChangedError, Unregi
 from agent_comms.execution.native_arguments import GivenArguments
 from agent_comms.execution.process_platform import NativeBinding, ProcessIdentity
 from agent_comms.messaging.message_reference import MessageReference
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.presence_reads import ThreadSourceReader
 from agent_comms.registry.thread_identity import OwnerIdentity
 from agent_comms.transport.tool_result import ToolResult

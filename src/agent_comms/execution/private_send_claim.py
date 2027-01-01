@@ -15,27 +15,29 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict, RetryScheduled
-from agent_comms.execution.following_inputs import FollowingInputs
-from agent_comms.execution.request_diagnostics import (
-    record_acquisition_progress,
-    record_request_progress,
-)
 from agent_comms.execution.following_input_contracts import FollowingPromptBoundary
+from agent_comms.execution.following_inputs import FollowingInputs
 from agent_comms.execution.goal_turn_permit import NoLaunchPermit
 from agent_comms.execution.input_drain import InputDrain
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_execution import PackagedNativeExecution
 from agent_comms.execution.native_input_proof import NativeContextProof
-from agent_comms.execution.native_pi import NativeTurnResult
 from agent_comms.execution.native_input_record import NativeRuntimeTable
+from agent_comms.execution.native_pi import NativeTurnResult
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_startup import NativeStartup
 from agent_comms.execution.owned_send import OwnedSend
 from agent_comms.execution.private_send_stage import NativeSendStage
 from agent_comms.execution.publication_measurements import PublicationMeasurements
+from agent_comms.execution.request_diagnostics import (
+    record_acquisition_progress,
+    record_request_progress,
+)
 from agent_comms.execution.selected.participant import SelectedParticipant
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.tracked_turn import (
@@ -49,7 +51,6 @@ from agent_comms.execution.turn_context import RenderedInput
 from agent_comms.execution.turn_failure import NativePiTerminalFailure
 from agent_comms.execution.turn_input_source import SelectedOriginalInput
 from agent_comms.nominal.field_codec import AcpSessionId, InputId
-from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.transport.native_tool_mode import NativeToolMode

@@ -4,15 +4,16 @@ import asyncio
 
 import pytest
 from acp.schema import AcceptElicitationResponse, DeclineElicitationResponse
+from python_introspect.nominal.field_codec import MalformedRecord
 
 from agent_comms.execution.acp_questions import AcpQuestionAsker
+from agent_comms.execution.owner_protocol import ClientLine, OwnerLine, OwnerQuestion
 from agent_comms.execution.pi_events import (
     CancelledUiChoice,
     ConfirmedUiChoice,
     PiEvent,
     ValueUiChoice,
 )
-from agent_comms.execution.owner_protocol import ClientLine, OwnerLine, OwnerQuestion
 from agent_comms.execution.questions import (
     CancelledAnswer,
     FilledAnswer,
@@ -21,7 +22,6 @@ from agent_comms.execution.questions import (
     SelectedAnswer,
     TextField,
 )
-from python_introspect.nominal.field_codec import MalformedRecord
 from agent_comms.transport.runtime_server import ClientAnswer, SocketClient
 
 

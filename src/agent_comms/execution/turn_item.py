@@ -10,9 +10,6 @@ from typing import (
     Self,
 )
 
-from agent_comms.errors import RelationViolationError
-from agent_comms.messaging.channel_targets import NamedTarget
-from agent_comms.messaging.message_reference import MessageReference
 from python_introspect.nominal.field_codec import (
     Id128,
     NominalSpelling,
@@ -21,6 +18,10 @@ from python_introspect.nominal.field_codec import (
     RecordMember,
     SubclassUnion,
 )
+
+from agent_comms.errors import RelationViolationError
+from agent_comms.messaging.channel_targets import NamedTarget
+from agent_comms.messaging.message_reference import MessageReference
 
 if TYPE_CHECKING:
     from agent_comms.coordination.session import NativeCapture

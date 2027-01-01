@@ -11,15 +11,15 @@ from functools import cached_property
 from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
-
 from python_introspect.nominal.field_codec import DisclosedRecord, DisclosureIdentity, projected
+
 from agent_comms.nominal.field_codec import HudExclude, OrderId
 from agent_comms.planning.order_story import OrderStory
 from agent_comms.planning.orders import OrderProgress, PullRequest
-from agent_comms.planning.plan_phase_base import Plan, PlanPhase
 from agent_comms.planning.owner_requests import OwnerRequestId
-from agent_comms.planning.request_reading import RequestWithOrders
+from agent_comms.planning.plan_phase_base import Plan, PlanPhase
 from agent_comms.planning.progress_readings import ProgressPoint
+from agent_comms.planning.request_reading import RequestWithOrders
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.disclosure_text import ViewTable

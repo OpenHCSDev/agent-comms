@@ -12,12 +12,12 @@ from zipfile import ZipExtFile, ZipFile
 
 from pydantic import BaseModel, Field, JsonValue, RootModel
 from pydantic.json_schema import DEFAULT_REF_TEMPLATE
+from python_introspect.nominal.field_codec import PydanticWireValue, Sha256Text
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.build_artifact import BuildArtifact
 from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.installer.runtime_preparation import RuntimePreparation
-from python_introspect.nominal.field_codec import PydanticWireValue, Sha256Text
 from agent_comms.storage.file_observation import FileRevision
 
 

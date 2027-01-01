@@ -1,4 +1,5 @@
 from contextlib import ExitStack
+
 """Real turn acquisition and terminal handling share the execution owner."""
 
 import os
@@ -11,15 +12,16 @@ from contextlib import AbstractAsyncContextManager, closing
 from dataclasses import fields
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms, wire
+from agent_comms.coordination.errors import PublicationActivationBlocked
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.acp_failure import NativeTurnError
 from agent_comms.execution.child_outcome import ChildOutcome
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.owned_turn import OwnedTurn
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_failure import NativeChildSignaled
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
@@ -52,7 +54,6 @@ from agent_comms.storage.maintenance_barrier import MaintenanceOperator
 from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tools.goals import CommsGoalHistoryTool
 from goal_owner_fixture import GoalTurnOwners
-from agent_comms.coordination.errors import PublicationActivationBlocked
 
 
 @pytest.fixture

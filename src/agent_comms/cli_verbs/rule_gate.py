@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument, PathText
+
 from agent_comms.cli_verbs.cli_command import TargetCommand
 from agent_comms.cli_verbs.cli_result import TargetEditRecord
-from python_introspect.nominal.field_codec import Argument, PathText
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.team.rule_deal import RuleGateSettings, SessionRuleDeal
 
 

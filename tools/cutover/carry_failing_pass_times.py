@@ -10,10 +10,10 @@ Delete this step after the next installation.
 from typing import ClassVar
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.service_passes import FailingPass, ServicePasses, ServicePassStore
 from agent_comms.installer.probes.carry import Carried, Carry
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.storage.locked_store import RootFile
 from agent_comms.storage.store_files import AtomicFile
 

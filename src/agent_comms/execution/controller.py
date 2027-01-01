@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+
 from pydantic import BaseModel, JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.execution.session_updates import AgentCommsUpdate, encode_updates
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
-from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.execution.session_updates import AgentCommsUpdate, encode_updates
 from agent_comms.nominal.field_codec import AcpSessionId
+
 
 class SessionUpdateSink(ABC):
     async def publish_facts(

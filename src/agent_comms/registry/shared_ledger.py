@@ -7,14 +7,15 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, JsonShapeFamily, JsonShapeMember
 
 from agent_comms.cli_verbs.cli_result import CliResult
-from python_introspect.nominal.field_codec import FieldCodec, JsonShapeFamily, JsonShapeMember
 from agent_comms.registry.thread_owned_state import DocumentThreadOwnedState, RenamesThreadState
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import (
     DependentCarriedSingleFileStore,
 )
+
 
 class LedgerValue(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="LedgerValue"):
     """Free-form JSON decoded once; each shape owns its structural references."""

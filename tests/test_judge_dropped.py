@@ -4,6 +4,7 @@ import time
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import RecordProblems
 
 from agent_comms.errors import TodoError
 from agent_comms.execution.transcript_sources import ExternalTranscript
@@ -11,7 +12,6 @@ from agent_comms.execution.turn_item import (
     NativeItemId,
     NativeTurnId,
 )
-from python_introspect.nominal.field_codec import RecordProblems
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.planning.orders import (
     DroppedVerdict,

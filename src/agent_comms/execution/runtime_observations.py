@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import NullMember, boundary_decoder
 
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.agent_event import AgentEvent
@@ -13,7 +14,6 @@ from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingLevelField
 from agent_comms.execution.runtime_info import AgentRuntimeInfo
 from agent_comms.execution.runtime_info_source import RuntimeInfoProjection, RuntimeInfoSource
-from python_introspect.nominal.field_codec import NullMember, boundary_decoder
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 
 

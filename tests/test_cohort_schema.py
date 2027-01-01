@@ -8,13 +8,13 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.cohort_schema import CohortDeliveries, CohortTable
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.participants import Participants
 from agent_comms.errors import RelationViolationError
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AssignmentId, MessageId, ThreadLookup
 from agent_comms.storage.locked_store import LiveFilesRequest
 from agent_comms.storage.typed_table import SQLiteJournalMode

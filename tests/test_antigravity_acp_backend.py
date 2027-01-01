@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.execution import agent_events as events
@@ -46,7 +47,6 @@ from agent_comms.execution.runtime_observations import AgentInfo, ContextInfo
 from agent_comms.execution.send_outcome import NO_SEND_BOUNDARY
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_inbox import InputContent, TurnInbox
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout, LaunchCheckout
 from agent_comms.registry.thread_management import ForkSpec, NewThreadSpec

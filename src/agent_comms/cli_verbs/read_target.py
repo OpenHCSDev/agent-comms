@@ -3,11 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument, TargetBound
+
 from agent_comms.cli_verbs.cli_command import MultiTargetActionCommand
 from agent_comms.cli_verbs.cli_commands import TargetReadResult
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.messaging.channel_targets import SurroundingChannel
-from python_introspect.nominal.field_codec import Argument, TargetBound
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedChannel

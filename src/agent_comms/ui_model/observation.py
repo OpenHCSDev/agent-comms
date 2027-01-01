@@ -23,6 +23,14 @@ from typing import ClassVar, cast, final, get_type_hints
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.async_types import UnitFuture, UnitTask
+from python_introspect.nominal.field_codec import (
+    DeclaredError,
+    FieldCodec,
+    TaggedRecordMember,
+    TaggedUnion,
+)
+from python_introspect.nominal.fold import Absorbs, Accumulates, Fold
 
 from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
@@ -52,15 +60,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_reads import NotificationRead
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
 from agent_comms.messaging.revision_views import BusSourceView
-from python_introspect.nominal.async_types import UnitFuture, UnitTask
-from python_introspect.nominal.field_codec import (
-    DeclaredError,
-    FieldCodec,
-    TaggedRecordMember,
-    TaggedUnion,
-)
 from agent_comms.nominal.field_codec import MessageId
-from python_introspect.nominal.fold import Absorbs, Accumulates, Fold
 from agent_comms.presentation import CoordinationSnapshot, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ObservedActivity

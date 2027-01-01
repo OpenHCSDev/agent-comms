@@ -9,13 +9,6 @@ from functools import partial
 from typing import Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
-from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.process_identity import NoProcess
-from agent_comms.execution.process_platform import ProcessState
-from agent_comms.execution.runtime_info import RuntimeInfo
-from agent_comms.messaging.bus_reader import BusReader
 from python_introspect.nominal.field_codec import (
     JsonShapeFamily,
     JsonShapeMember,
@@ -23,8 +16,16 @@ from python_introspect.nominal.field_codec import (
     WireOmitDefault,
     projected,
 )
+
+from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
+from agent_comms.execution.pi_counts import PiCount
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessState
+from agent_comms.execution.runtime_info import RuntimeInfo
+from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.nominal.field_codec import PresenceExclude
 from agent_comms.planning.goal_execution import GoalExecution
+from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 from agent_comms.planning.goal_waits import GoalWaits
 from agent_comms.registry.activity import Activity, ActivityData, ActivityState, ObservedActivity
 from agent_comms.registry.agent_activity import AgentActivity, CapturedActivity
@@ -37,7 +38,6 @@ from agent_comms.registry.thread_presentation import (
 )
 from agent_comms.registry.thread_status import ActiveThreadPresence, ThreadStatus, ThreadStatusName
 from agent_comms.registry.threads import Thread
-from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 
 
 @dataclass(frozen=True)

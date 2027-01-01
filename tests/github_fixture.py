@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-
 from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.planning.orders import (
     ListedPullRequest,
     OpenListedPullRequest,

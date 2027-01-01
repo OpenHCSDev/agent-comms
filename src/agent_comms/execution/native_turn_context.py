@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Annotated
 
+from python_introspect.nominal import field_codec
+
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.context_prior import UNREAD_CONTEXT, ContextPrior
@@ -18,7 +20,6 @@ from agent_comms.execution.turn_context import (
     SentWhole,
     UnobservedDispatchRequest,
 )
-from python_introspect.nominal import field_codec
 from agent_comms.registry.thread_identity import OfferedTools
 
 

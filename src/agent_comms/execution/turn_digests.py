@@ -8,28 +8,28 @@ from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
-
-from agent_comms.coordination.service_passes import ServiceReading
-from agent_comms.execution.agent_backend import RuntimeLocation
-from agent_comms.execution.context_store import ContextStore
-from agent_comms.execution.historical_native_inputs import HistoricalNativeAnswers
-from agent_comms.execution.transcript_sources import (
-    CapturedTranscriptAppend,
-    ExternalTranscript,
-    StoreRead,
-    TranscriptSource,
-)
-from agent_comms.execution.transcript_record_base import RecordsCut
-from agent_comms.execution.turn_bound import TurnBound, TurnsSince
-from agent_comms.messaging.bus import Bus
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.compact_text import COMPACT_RENDERER
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     WireExclude,
     WireTransient,
     projected,
 )
+
+from agent_comms.coordination.service_passes import ServiceReading
+from agent_comms.execution.agent_backend import RuntimeLocation
+from agent_comms.execution.context_store import ContextStore
+from agent_comms.execution.historical_native_inputs import HistoricalNativeAnswers
+from agent_comms.execution.transcript_record_base import RecordsCut
+from agent_comms.execution.transcript_sources import (
+    CapturedTranscriptAppend,
+    ExternalTranscript,
+    StoreRead,
+    TranscriptSource,
+)
+from agent_comms.execution.turn_bound import TurnBound, TurnsSince
+from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.nominal.compact_text import COMPACT_RENDERER
 from agent_comms.nominal.field_codec import ActivityExclude
 from agent_comms.planning.held_orders import HeldOrders, LiveHold
 from agent_comms.planning.orders import (

@@ -8,21 +8,22 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.cli_support.cli_runtime import CliInvocation
 from agent_comms.cli_verbs.install import InstallCliCommand
 from agent_comms.comms import wire
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.active_route import ActiveRoute, read_active_route
-from agent_comms.installer.route_publication import route_new_bus
 from agent_comms.installer.backup import bus_files
 from agent_comms.installer.interpreter_operation import InstallClock
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.probes.harnesses import InstallResult
+from agent_comms.installer.route_publication import route_new_bus
 from agent_comms.installer.upgrade_phases import PracticeBus
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import NoTeamProject, RegisteredTeamProject

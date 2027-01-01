@@ -5,10 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.cli_verbs.cli_result import ToolCliResult
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.page_traversal import PageCursor
-from python_introspect.nominal.field_codec import FieldCodec
+
 
 @dataclass(frozen=True)
 class HistoryPageResult(ToolCliResult):

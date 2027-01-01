@@ -13,16 +13,17 @@ from decimal import Decimal
 from pathlib import Path
 from typing import TypeVar
 
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
 from agent_comms import errors
-from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
+from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.pi_wire import PiUsage
 from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_failure_reads import GoalFailurePermit
 from agent_comms.execution.turn_item import UsageChargeId
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import (
     AttemptId,
     AttemptToken,
@@ -84,9 +85,9 @@ from agent_comms.planning.goal_scope import GoalScope
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.thread_identity import TurnFence
 from agent_comms.storage.locked_store import FileStore, GoalWakeFile, SQLiteReader
+from agent_comms.storage.maintenance_barrier import CarriedFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.storage.typed_table import ReconciledFile, SQLiteJournalMode, StoreWriter
-from agent_comms.storage.maintenance_barrier import CarriedFile
 
 
 @dataclass(frozen=True, kw_only=True)

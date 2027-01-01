@@ -4,7 +4,6 @@ a pick on another CLI's model applies through Core's one model pick and forks as
 across providers does."""
 
 from __future__ import annotations
-from agent_comms.transport.tool_invocation import invoke_tool
 
 import asyncio
 import json
@@ -13,6 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
+import agent_comms
+from agent_comms.comms import wire
 from agent_comms.execution.config_options import MODEL_LISTINGS
 from agent_comms.installer.harness_install import (
     AntigravityHarness,
@@ -20,19 +23,20 @@ from agent_comms.installer.harness_install import (
     InstalledHarness,
     OpenCodeHarness,
 )
-import agent_comms
-from agent_comms.comms import wire
 from agent_comms.installer.model_listing import CliModels, ListingModels, UnlistedModels
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import AgentSettings
-from agent_comms.registry.agent_settings_wire import GlobalSettingsScope, ProjectSettingsScope
-from agent_comms.registry.agent_settings_wire import ModelSetting
+from agent_comms.registry.agent_settings_wire import (
+    GlobalSettingsScope,
+    ModelSetting,
+    ProjectSettingsScope,
+)
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
+from agent_comms.transport.tool_invocation import invoke_tool
+from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tools.model_tools import CommsModelCatalogTool
 from conftest import installed_comms
 
@@ -278,8 +282,13 @@ def test_thinking_config_option_reads_reasoning_choices_from_native_models(
     """ThinkingLevelConfigOption resolves non-hardcoded provider levels from reasoning_choices
     for both UndeclaredModel (--provider/--model launch args) and DeclaredModel, coalesced once."""
     from dataclasses import dataclass
+
     from agent_comms.comms import resolve_comms_route
-    from agent_comms.execution.config_options import ConfigOptions, NativeModelSource, ThinkingLevelConfigOption
+    from agent_comms.execution.config_options import (
+        ConfigOptions,
+        NativeModelSource,
+        ThinkingLevelConfigOption,
+    )
     from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, ReasoningOption
     from agent_comms.registry.thread_model import DeclaredModel

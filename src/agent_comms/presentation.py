@@ -2,12 +2,6 @@
 
 from __future__ import annotations
 
-from agent_comms.coordination.service_passes import ServiceFailureStore
-from agent_comms.messaging.display_order import ChannelSort, NameChannelSort
-from agent_comms.messaging.display_sources import ChannelSortView
-from agent_comms.messaging.notification_assignment import NotificationAssignment
-from agent_comms.messaging.notification_contracts import RevisionChanges
-
 from abc import ABC, abstractmethod
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -16,17 +10,33 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from python_introspect.nominal.field_codec import (
+    Differs,
+    FieldCodec,
+    WatchPaths,
+    WatchSource,
+    WatchViews,
+    WireExclude,
+    WireInline,
+)
+
 from agent_comms.coordination.errors import DMPaintedBoundChanged
+from agent_comms.coordination.service_passes import ServiceFailureStore
+from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.bus import BusSnapshot, DisplayUnread
 from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import Channel, Channels
+from agent_comms.messaging.display_order import ChannelSort, NameChannelSort
 from agent_comms.messaging.display_references import CurrentDisplayReferences
+from agent_comms.messaging.display_sources import ChannelSortView
 from agent_comms.messaging.mentions import MentionCandidate
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBounds
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.notification_assignment import NotificationAssignment
+from agent_comms.messaging.notification_contracts import RevisionChanges
 from agent_comms.messaging.read_basis import (
     AnonymousViewer,
     ChannelDisplayScope,
@@ -41,8 +51,8 @@ from agent_comms.messaging.revision_views import (
     BusSourceView,
     ExternalTranscriptsView,
     HumanReadEvidenceView,
-    NotificationsView,
     NotificationEvidenceView,
+    NotificationsView,
     RegistrationsView,
     RetainedTeamFramesView,
     RevisionView,
@@ -55,15 +65,7 @@ from agent_comms.messaging.revision_views import (
     TeamFramesView,
     ThreadBranchView,
 )
-from python_introspect.nominal.field_codec import (
-    Differs,
-    FieldCodec,
-    WatchPaths,
-    WatchSource,
-    WatchViews,
-    WireExclude,
-    WireInline,
-)
+from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.agent_activity import AgentActivity
@@ -90,8 +92,6 @@ from agent_comms.ui_model.unread import (
     UnobservedUnread,
     UnreadPresentation,
 )
-from agent_comms.execution.transcript_sources import ExternalTranscript
-from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 
 
 @dataclass(frozen=True, slots=True)

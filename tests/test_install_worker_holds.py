@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TextIO
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.cli_arguments import CliArgumentParser
 from agent_comms.cli_support.cli_runtime import CliInvocation
@@ -30,7 +31,6 @@ from agent_comms.installer.probes.distributions import DistributionVersionsProbe
 from agent_comms.installer.probes.resolution import InstalledPackagesProbe
 from agent_comms.installer.refusals import InterpreterWorkerDied, UpgradeRefused
 from agent_comms.installer.upgrade_phases import Stack
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import ClaimId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

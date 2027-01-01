@@ -12,17 +12,18 @@ from typing import Annotated, ClassVar, Literal, Self
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
-
-from agent_comms.execution.tool_results import NoToolDiff
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,
     WireName,
 )
+
+from agent_comms.execution.tool_results import NoToolDiff
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.storage.recorded_time import EventTime
-from agent_comms.transport import served_tools, tools as tool_declarations
+from agent_comms.transport import served_tools
+from agent_comms.transport import tools as tool_declarations
 from agent_comms_hooks import ToolRefusedError
 
 

@@ -38,8 +38,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.execution.process_platform import IdentityMismatchError, ProcessIdentity
 from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
+from agent_comms.execution.process_platform import IdentityMismatchError, ProcessIdentity
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,6 @@ from typing import ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import handles
 from pydantic import JsonValue
-
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldRepresentation,
@@ -22,6 +21,7 @@ from python_introspect.nominal.field_codec import (
     StructuralRepresentation,
     WireValue,
 )
+
 from agent_comms.projects.change_report import Declaration, FileLine
 
 

@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.messaging.bus_publication import DirectorOrigin
 from agent_comms.messaging.read_basis import OperatorOutcomes
-from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.planning.order_words import require_directive_text
 from agent_comms.projects.checkouts import Checkout

@@ -22,11 +22,11 @@ from typing import Any, ClassVar
 
 import aiohttp
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 from yarl import URL
 
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.host_platform import RelayEnding
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import RpcCallId
 from agent_comms.transport.connector_profile import (
     OBSERVE_PATH,

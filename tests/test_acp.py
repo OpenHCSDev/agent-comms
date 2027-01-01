@@ -14,24 +14,25 @@ from pathlib import Path
 import pytest
 from acp import RequestError
 from acp.schema import TextContentBlock
+from python_introspect.nominal.field_codec import FieldCodec
 
 import agent_comms.execution.agent_events as ae
 import agent_comms.execution.backend as backend
-from agent_comms.execution.acp import CommsAgent
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import UnregisteredThreadError
+from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.acp_extension import (
     CoordinationChangedUpdate,
     TranscriptSnapshotUpdate,
     decode_updates,
 )
 from agent_comms.execution.config_options import ContextEditConfigOption, ServiceTierConfigOption
-from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage, UnmeasuredContext
 from agent_comms.execution.native_arguments import GivenArguments
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.pi_vocabulary import ServiceTier
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_observations import (
     AgentInfo,
     ContextInfo,
@@ -42,7 +43,6 @@ from agent_comms.execution.turn_runner import parse_target
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.read_basis import NamedViewer
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AcpSessionId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import Activity, ActivityState, ActivityStore

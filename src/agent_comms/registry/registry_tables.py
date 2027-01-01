@@ -21,12 +21,12 @@ from typing import Annotated, ClassVar, Self, cast
 
 from metaclass_registry.declared_family import AcquiredMembers
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, WireValue
 
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.turn_registry import TurnRows
-from python_introspect.nominal.field_codec import FieldCodec, WireValue
 from agent_comms.nominal.field_codec import RootId, ThreadLookup
 from agent_comms.registry.presence import PresenceCapture, PresenceChange, PresenceRevision
 from agent_comms.registry.registry_document import RegistryDocument
@@ -39,8 +39,8 @@ from agent_comms.storage.file_observation import (
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.row_mapping import RowMapping
 from agent_comms.storage.typed_table import (
-    ComposedSchemas,
     Column,
+    ComposedSchemas,
     DurableStore,
     DurableTables,
     FrozenColumn,

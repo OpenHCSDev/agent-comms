@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from live_surfaces.terminal.ansi import TerminalState
+from python_introspect.nominal.field_codec import TaggedRecordMember
 from rich.style import Style
 
 from agent_comms.messaging.surface_provider import CommsSurfaceProvider
-from python_introspect.nominal.field_codec import TaggedRecordMember
 from agent_comms.transport.background_runs import BackgroundRun
 
 

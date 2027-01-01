@@ -1,99 +1,121 @@
 """Consolidated execution behavioral regression suite (18 modules, 55 tests)."""
 
+import asyncio
 import json
+import os
+import pwd
 import signal
 import sqlite3
+import subprocess
+import sys
+from collections.abc import Iterator
+from contextlib import AsyncExitStack
+from dataclasses import dataclass, replace
+from functools import partial
+from pathlib import Path
+from typing import Annotated
+
 import pytest
+from acp import RequestError
+from acp.agent.router import build_agent_router
+from acp.schema import NewSessionResponse, PromptRequest, SessionInfoUpdate, TextContentBlock
+from cutover.carry_annotation_failure_kinds import AnnotationFailureKinds
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Active
+from python_introspect.nominal.registration_inheritance import PredicateInheritance
+
 from agent_comms.cli_verbs.cli_commands import ThreadCreatedResult
-from agent_comms.errors import RelationViolationError
+from agent_comms.cli_verbs.queue_restart import QueueRestartCliCommand
+from agent_comms.comms import wire
+from agent_comms.coordination.assignment_states import (
+    FullPendingAssignment,
+    TriagePendingAssignment,
+)
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import CoordinationStore, ReadableStore
+from agent_comms.coordination.errors import Refused, StaleFence
+from agent_comms.coordination.response import LiveResponseOwner
+from agent_comms.coordination.session import NativeCapture
+from agent_comms.coordination.tables.annotations import AnnotationRequestsRow, SpanAnnotationsRow
+from agent_comms.coordination.tables.executions import NoPointedExecution
+from agent_comms.coordination.working_memory_annotations import (
+    PreviouslyRequestedAnnotation,
+    WorkingMemoryAnnotations,
+)
+from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution import restart_queue
+from agent_comms.execution.acp import CommsAgent, CommsClient
+from agent_comms.execution.acp_extension import (
+    CoordinationChangedUpdate,
+    GoalChangedUpdate,
+    decode_updates,
+)
+from agent_comms.execution.agent_event_updates import (
+    AcpEventConsumer,
+    Routed,
+    RoutedTurnEventConsumer,
+)
+from agent_comms.execution.agent_events import Chunk
+from agent_comms.execution.build_observation import FileIdentity
+from agent_comms.execution.context_prior import UNREAD_CONTEXT
+from agent_comms.execution.context_provenance import UnattributedProvenance
+from agent_comms.execution.context_store import (
+    CapturedContext,
+    ContextManifestReference,
+    ContextStore,
+)
+from agent_comms.execution.input_disposition import InputDispositions
+from agent_comms.execution.input_key import AcpInputKey
+from agent_comms.execution.launch_root import LaunchRoot
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
+from agent_comms.execution.native_session_files import NativeSessionFiles
+from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
+from agent_comms.execution.native_transcript import NativeTranscript
+from agent_comms.execution.owner_protocol import OwnerFailure, OwnerLine
+from agent_comms.execution.pi_counts import PiCount
+from agent_comms.execution.pi_payloads import (
+    PiToolResult,
+    PublishedMessageToolDetails,
+    ToolResultMessage,
+)
+from agent_comms.execution.pi_vocabulary import HighThinkingLevel
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import (
     ProcessIdentity,
     ProcessState,
 )
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.registry.owner_release import OwnerReleaseEvidence
-import asyncio
-import os
-from agent_comms.comms import wire
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.tables.executions import NoPointedExecution
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.turn_phase import CancellingPhase, ShutdownPhase
-from agent_comms.execution.turn_terminal import InstallStopped, OperatorStopped, OwnerStop
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.messaging.routing import (
-    MessageRoute,
-    NoInstallResume,
-    PendingInstallResume,
-    ScheduledTurn,
-    TurnRouting,
-)
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import GoalId, MessageId, TurnId
-from agent_comms.planning.goals import Goal
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.maintenance_barrier import MaintenanceBarrier, MaintenanceOperator
-from native_backend_fixture import native_backend_fixture
-from dataclasses import dataclass, replace
-from pathlib import Path
-from typing import Annotated
-from agent_comms.coordination.errors import StaleFence
-from agent_comms.coordination.response import LiveResponseOwner
-from agent_comms.execution.pi_vocabulary import HighThinkingLevel
+from agent_comms.execution.questions import CancelledAnswer, PermissionQuestion
+from agent_comms.execution.restart_queue import PendingRestart, RestartedRestart
+from agent_comms.execution.restart_scope import OwnersNamed
+from agent_comms.execution.root_host_store import RootHostStore
+from agent_comms.execution.root_runtime import RootRuntime
+from agent_comms.execution.root_runtime_read import NoRootHost, RecordedRootHost
+from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
+from agent_comms.execution.selected.tool_broker import selected_extension
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.execution.turn_lease import NoTurnLease
-from python_introspect.nominal import field_codec
-from agent_comms.nominal.field_codec import TurnId
-from python_introspect.nominal.registration_inheritance import PredicateInheritance
-from agent_comms.registry.thread_model import DeclaredModel
-from agent_comms.registry.thread_text import GivenThreadText
-from agent_comms.registry.threads import NativeThread, Thread
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.input_key import AcpInputKey
-from agent_comms.execution.native_session_files import NativeSessionFiles
-from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
 from agent_comms.execution.session_revision import (
     MissingInputProofRevision,
     PresentInputProofRevision,
     SessionRevision,
     SessionRevisionUnavailable,
 )
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import InputId, TurnId
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from stored_inputs import stored_inputs
-from agent_comms.cli_verbs.queue_restart import QueueRestartCliCommand
-from agent_comms.execution import restart_queue
-from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.execution.native_arguments import GivenBinary
-from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.restart_queue import PendingRestart, RestartedRestart
-from agent_comms.execution.restart_scope import OwnersNamed
-from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
-from agent_comms.messaging.routing import NoTurnRouting
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import TurnId
-from python_introspect.nominal.lifecycle_capability import Active
-from agent_comms.transport.owner_connection import socket_path
-from collections.abc import Iterator
-from cutover.carry_annotation_failure_kinds import AnnotationFailureKinds
-from agent_comms.execution.context_prior import UNREAD_CONTEXT
-from agent_comms.coordination.database import CoordinationStore, ReadableStore
-from agent_comms.coordination.tables.annotations import AnnotationRequestsRow, SpanAnnotationsRow
-from agent_comms.coordination.working_memory_annotations import (
-    PreviouslyRequestedAnnotation,
-    WorkingMemoryAnnotations,
+from agent_comms.execution.test_lease import (
+    GithubActionsTestLease,
+    HostTestLease,
+    InheritedTestRun,
+    TestLease,
 )
-from agent_comms.execution.context_store import (
-    CapturedContext,
-    ContextManifestReference,
-    ContextStore,
+from agent_comms.execution.text_route_update import TextRouteUpdate
+from agent_comms.execution.tool_results import (
+    NoSentMessage,
+    NoToolDiff,
+    ToolDiff,
+    tool_result_content,
 )
-from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.context_provenance import UnattributedProvenance
+from agent_comms.execution.transcript_routes import DisplayText, SentInputText, TranscriptProjection
+from agent_comms.execution.transcript_sources import LaterThan, Through
 from agent_comms.execution.turn_context import (
     ContextManifest,
     ContextSpan,
@@ -103,7 +125,14 @@ from agent_comms.execution.turn_context import (
     SystemLayerSegment,
     ToolCatalogSegment,
 )
-from agent_comms.execution.turn_item import PiRequestKey
+from agent_comms.execution.turn_item import (
+    FreshNativeId,
+    FreshNativeIdText,
+    PiRequestKey,
+)
+from agent_comms.execution.turn_lease import NoTurnLease, NoTurnRecord
+from agent_comms.execution.turn_phase import CancellingPhase, ShutdownPhase
+from agent_comms.execution.turn_terminal import InstallStopped, OperatorStopped, OwnerStop
 from agent_comms.execution.working_memory_disclosure import DisclosureState
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.practice import PracticeCopy, PracticeMeasurement
@@ -111,12 +140,61 @@ from agent_comms.installer.probes.carry import Carry
 from agent_comms.installer.probes.inputs import SelectedInputsProbe
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.messaging.bus import Bus
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import MessageId, TurnId
+from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.display_order import LastActivityThreadSort
+from agent_comms.messaging.envelope_claim_transitions import NativeClaim, WakeClaims
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.messages import ClaimNoticeKind, InfoKind, Message
+from agent_comms.messaging.recorded_bus import RecordedBus
+from agent_comms.messaging.routing import (
+    MessageRoute,
+    NoInstallResume,
+    NoTurnRouting,
+    PendingInstallResume,
+    ScheduledTurn,
+    TurnRouting,
+)
+from agent_comms.nominal.field_codec import (
+    AcpSessionId,
+    ClaimId,
+    GoalId,
+    InputId,
+    MessageId,
+    TurnId,
+)
+from agent_comms.planning.goal_actions import OwnerInvocable, PausedGoalAction, SetGoalAction
+from agent_comms.planning.goal_execution import GoalExecution
+from agent_comms.planning.goals import Goal
 from agent_comms.planning.task_scope import ProjectTaskScope
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.owner_release import OwnerReleaseEvidence
+from agent_comms.registry.registry_document import InvalidRegistryDocument, ThreadRows
+from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, TurnIdentity
+from agent_comms.registry.thread_model import DeclaredModel
+from agent_comms.registry.thread_status import (
+    ArchivedThreadStatus,
+    RunningThreadStatus,
+    StoppedThreadStatus,
+)
+from agent_comms.registry.thread_text import GivenThreadText
+from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.locked_store import LiveFilesRequest
+from agent_comms.storage.maintenance_barrier import MaintenanceBarrier, MaintenanceOperator
+from agent_comms.storage.private_path import PrivateSocketRole
 from agent_comms.task_attachments.task_sources import AnnotationDisclosureGrant
+from agent_comms.transcript.transcript_events import SentTranscript, UserTranscript
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
+from agent_comms.transport.owner_connection import (
+    AnyOwner,
+    CapturedOwner,
+    NoControllerToken,
+    socket_path,
+)
+from agent_comms.transport.runtime_requests import GoalHistoryRuntimeRequest
+from agent_comms.transport.tool_caller import ThreadCaller
+from agent_comms.transport.tool_declaration import ToolDeclaration
+from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.working_memory.working_memory_labels import (
     HumanLabel,
     JevChoice,
@@ -134,115 +212,15 @@ from agent_comms.working_memory.working_memory_requests import (
     DisclosureRequest,
     SubmittedAnnotationOutcome,
 )
-from working_memory_fixture import local_system
-from agent_comms.execution.build_observation import FileIdentity
-from agent_comms.execution.root_host_store import RootHostStore
-from agent_comms.execution.root_runtime import RootRuntime
-from agent_comms.execution.root_runtime_read import NoRootHost, RecordedRootHost
-from agent_comms.messaging.recorded_bus import RecordedBus
-from agent_comms.registry.registry_store import RegistryStore
-from agent_comms.registry.registry_document import InvalidRegistryDocument
-from dataclasses import replace
-from agent_comms.coordination.assignment_states import (
-    FullPendingAssignment,
-    TriagePendingAssignment,
-)
-from agent_comms.execution.turn_lease import NoTurnRecord
-from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.messaging.display_order import LastActivityThreadSort
-from agent_comms.registry.registry_document import ThreadRows
-from agent_comms.registry.thread_status import (
-    ArchivedThreadStatus,
-    StoppedThreadStatus,
-)
-from bus_record_fixture import prepare_native_comms
-from conftest import accept_initial, installed_comms
-from agent_comms.coordination.errors import Refused
-from agent_comms.execution.acp_extension import GoalChangedUpdate, decode_updates
-from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
-from python_introspect.nominal.field_codec import FieldCodec
-from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.planning.goal_actions import OwnerInvocable, PausedGoalAction, SetGoalAction
-from agent_comms.planning.goal_execution import GoalExecution
-from agent_comms.transport.native_tool_transport import AcpUpdateSink
-from delivery_owner_fixture import canonical_agent
-import subprocess
-import sys
-from contextlib import AsyncExitStack
-from acp.schema import PromptRequest, TextContentBlock
-from agent_comms.execution.acp import CommsAgent
-from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.owner_protocol import OwnerFailure, OwnerLine
-from agent_comms.storage.private_path import PrivateSocketRole
-from agent_comms.transport.owner_connection import AnyOwner, CapturedOwner, socket_path
-from agent_comms.transport.runtime_requests import GoalHistoryRuntimeRequest
-from served_requests import served
-from agent_comms.execution.selected.tool_broker import selected_extension
-from acp import RequestError
-from acp.agent.router import build_agent_router
-from acp.schema import SessionInfoUpdate
-from agent_comms.execution.acp import CommsAgent, CommsClient
-from agent_comms.execution.questions import CancelledAnswer, PermissionQuestion
-from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.transport.owner_connection import NoControllerToken
 from asked_person_fixture import run_permission_question
-from conftest import installed_comms
-from functools import partial
-from agent_comms.coordination.session import NativeCapture
-from agent_comms.messaging.envelope_claim_transitions import NativeClaim, WakeClaims
-from agent_comms.messaging.messages import ClaimNoticeKind
-from agent_comms.nominal.field_codec import ClaimId, InputId, TurnId
-from agent_comms.registry.thread_status import (
-    RunningThreadStatus,
-    StoppedThreadStatus,
-)
-import pwd
-from agent_comms.execution.test_lease import (
-    GithubActionsTestLease,
-    HostTestLease,
-    InheritedTestRun,
-    TestLease,
-)
-from acp.schema import NewSessionResponse
-from agent_comms.execution.acp_extension import CoordinationChangedUpdate, decode_updates
-from agent_comms.execution.agent_event_updates import (
-    AcpEventConsumer,
-    Routed,
-    RoutedTurnEventConsumer,
-)
-from agent_comms.execution.agent_events import Chunk
-from agent_comms.execution.text_route_update import TextRouteUpdate
-from agent_comms.messaging.routing import MessageRoute
-from agent_comms.nominal.field_codec import AcpSessionId, TurnId
-from agent_comms.execution.pi_payloads import (
-    PiToolResult,
-    PublishedMessageToolDetails,
-    ToolResultMessage,
-)
-from agent_comms.execution.transcript_routes import TranscriptProjection
-from agent_comms.execution.tool_results import (
-    NoSentMessage,
-    NoToolDiff,
-    ToolDiff,
-    tool_result_content,
-)
-from agent_comms.transcript.transcript_events import SentTranscript
-from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_declaration import ToolDeclaration
-from agent_comms.transport.tool_invocation import invoke_tool
 from bus_history import read_history
-from conftest import installed_comms, transcript_records
-from agent_comms.execution.transcript_routes import DisplayText, SentInputText, TranscriptProjection
-from agent_comms.execution.native_transcript import NativeTranscript
-from agent_comms.execution.turn_item import (
-    FreshNativeId,
-    FreshNativeIdText,
-)
-from agent_comms.messaging.routing import ScheduledTurn, TurnRouting
-from agent_comms.transcript.transcript_events import UserTranscript
-from bus_record_fixture import FIRST_INPUT_ID, SECOND_INPUT_ID, THIRD_INPUT_ID
-from agent_comms.execution.transcript_sources import LaterThan, Through
-
+from bus_record_fixture import FIRST_INPUT_ID, SECOND_INPUT_ID, THIRD_INPUT_ID, prepare_native_comms
+from conftest import accept_initial, installed_comms, transcript_records
+from delivery_owner_fixture import canonical_agent
+from native_backend_fixture import native_backend_fixture
+from served_requests import served
+from stored_inputs import stored_inputs
+from working_memory_fixture import local_system
 
 # --- test_process_state.py ---
 

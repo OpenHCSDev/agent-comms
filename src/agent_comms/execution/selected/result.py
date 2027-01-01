@@ -3,6 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.coordination.assignment_states import AssignmentState
 from agent_comms.coordination.tables.publications import PublicationEvidence
 from agent_comms.execution.diagnostics import record_terminal_failure
@@ -17,8 +20,6 @@ from agent_comms.messaging.messages import (
     NoticeRole,
 )
 from agent_comms.messaging.send_result import SendResult
-from python_introspect.nominal import field_codec
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import AssignmentId, InputId
 
 

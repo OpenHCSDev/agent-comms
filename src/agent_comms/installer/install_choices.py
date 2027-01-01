@@ -9,21 +9,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
+from python_introspect.nominal.field_codec import BoundedText, SingleFieldValue, SubclassUnion
+
 from agent_comms.cli_bridges.bridge_pause import SessionBridgeResumes
 from agent_comms.installer.probes.harnesses import InstallResult
 from agent_comms.installer.reporting import RootWriter, UnpostedWriter
-from python_introspect.nominal.field_codec import BoundedText, SingleFieldValue, SubclassUnion
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 if TYPE_CHECKING:
     from agent_comms.installer.install_report import InstallReport
     from agent_comms.installer.upgrade import Install
-    from agent_comms.installer.upgrade_records import Rehearsal, RehearsedUpgrade
     from agent_comms.installer.upgrade_phases import (
         OwnersStopped,
         Stack,
     )
+    from agent_comms.installer.upgrade_records import Rehearsal, RehearsedUpgrade
 
 
 class InstallerChoice(TextChoiceUnion, affix='Installer'):

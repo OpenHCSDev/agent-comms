@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
+from python_introspect.nominal import field_codec
+
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.installer.deal_prompt import DealPrompt
 from agent_comms.installer.native_package import (
@@ -21,7 +23,6 @@ from agent_comms.installer.native_package import (
     share_native_resources,
     write_native_manifest,
 )
-from python_introspect.nominal import field_codec
 from agent_comms.planning.command import Command
 from agent_comms.registry.thread_storage import StoragePath
 

@@ -7,8 +7,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
-from agent_comms.execution.session_retention import NativeSessionRetention
-from agent_comms.execution.turn_item import FreshNativeId
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
@@ -16,6 +14,9 @@ from python_introspect.nominal.field_codec import (
     PresentMember,
     WireName,
 )
+
+from agent_comms.execution.session_retention import NativeSessionRetention
+from agent_comms.execution.turn_item import FreshNativeId
 
 if TYPE_CHECKING:
     from agent_comms.execution.native_child import PiSessionChild

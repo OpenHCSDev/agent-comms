@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.monitor import InspectSession, PauseSession, SessionInformation
 from agent_comms.cli_bridges.session_watch import (
@@ -24,7 +25,6 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.nominal.compact_text import ReportLines
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms_hooks.watch import SessionCommandError
 
 

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
 from aiohttp import ClientError, ClientResponseError
+from python_introspect.nominal.async_types import UnitTask
 
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.process_platform import ProcessIdentity
@@ -21,7 +22,6 @@ from agent_comms.execution.questions import (
     Question,
     QuestionOption,
 )
-from python_introspect.nominal.async_types import UnitTask
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 

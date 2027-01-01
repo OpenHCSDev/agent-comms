@@ -14,6 +14,7 @@ from html import escape
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
@@ -90,7 +91,6 @@ from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_reference import BridgeStart, MessageReference
 from agent_comms.messaging.messages import AlertKind, InfoKind, Message, NoticeRole, QuestionKind
 from agent_comms.messaging.read_ledger import ReadLedger
-from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import RegisteredTeamProject

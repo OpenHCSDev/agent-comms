@@ -10,9 +10,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.async_types import UnitFuture
 
 from agent_comms.execution import agent_events as events
-from python_introspect.nominal.async_types import UnitFuture
 from agent_comms.execution.agent_backend import InputStartListener, TurnInputContent
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.image_input import ImageInput

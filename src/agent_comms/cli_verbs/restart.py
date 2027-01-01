@@ -3,10 +3,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import (
+    Argument,
+    NamedArgumentGroup,
+    Normalize,
+    TargetBound,
+    WireName,
+)
+
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import _shell_words
 from agent_comms.cli_verbs.cli_result import TargetEditRecord
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.native_arguments import (
     ConfiguredBinary,
@@ -16,13 +24,6 @@ from agent_comms.execution.native_arguments import (
 )
 from agent_comms.execution.owner_lifecycle import OwnerRestartResult
 from agent_comms.execution.restart_scope import AllOwners, RestartTarget
-from python_introspect.nominal.field_codec import (
-    Argument,
-    NamedArgumentGroup,
-    Normalize,
-    TargetBound,
-    WireName,
-)
 
 
 @dataclass(frozen=True)

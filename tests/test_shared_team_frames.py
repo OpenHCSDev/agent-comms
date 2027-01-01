@@ -6,22 +6,20 @@ from typing import Annotated
 
 import pytest
 from cutover.carry_shared_team_frames import FlatTeamFrameFile, SharedTeamFrames
-
-from agent_comms.coordination.service_passes import ServicePassStore
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     FrozenRecordMember,
-    MalformedRecord,
-    RecordMember,
-    WireInline,
-)
-from agent_comms.nominal.field_codec import OrderId
-from python_introspect.nominal.field_codec import (
     JsonArray,
     JsonCapture,
     JsonLiteral,
+    MalformedRecord,
+    RecordMember,
     SharedJson,
+    WireInline,
 )
+
+from agent_comms.coordination.service_passes import ServicePassStore
+from agent_comms.nominal.field_codec import OrderId
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.locked_store import LiveFilesRequest
 from agent_comms.storage.recorded_time import RecordedEventTime
@@ -41,13 +39,13 @@ from agent_comms.team.team_board_selection import (
 )
 from agent_comms.team.team_hud import (
     CodexUsage,
+    OverloadDegradation,
     TeamBoardPublication,
     TeamBoardPublicationStore,
     TeamHud,
     TeamPlan,
     UnreadableUsage,
 )
-from agent_comms.team.team_hud import OverloadDegradation
 
 
 def huds():

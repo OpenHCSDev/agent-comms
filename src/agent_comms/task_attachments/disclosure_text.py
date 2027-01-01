@@ -13,8 +13,6 @@ from typing import ClassVar, Hashable
 
 from metaclass_registry.declared_family import DeclaredFamily, FamilyMeta
 from metaclass_registry.mro_dispatch import handles
-from rich.style import Style
-
 from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldPlan,
@@ -22,6 +20,8 @@ from python_introspect.nominal.field_codec import (
     ViewColumn,
     ViewExclusion,
 )
+from rich.style import Style
+
 from agent_comms.nominal.field_codec import PublicationExclude
 
 

@@ -14,17 +14,17 @@ import json
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Unresolved
 
 from agent_comms.cli_support.cli_runtime import CliInvocation
 from agent_comms.cli_support.command_mixins import ConstraintPinnedResult
-from agent_comms.messaging.history_views import RetainedSegment
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_lease import NoTurnLease
 from agent_comms.messaging.channel_targets import CommandTarget
-from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.messaging.history_views import RetainedSegment
 from agent_comms.nominal.field_codec import GoalId, InputId
-from python_introspect.nominal.lifecycle_capability import Unresolved
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from bus_history import read_history
