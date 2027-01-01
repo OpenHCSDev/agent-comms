@@ -37,8 +37,8 @@ dependencies = [
     "polystore",
     "pydantic>=2.13",
     "pytest>=7.0",
-    "python-introspect>=0.6.4",
-    "zmqruntime>=0.8.2",
+    "python-introspect",
+    "zmqruntime",
     "rich",
 ]
 
@@ -127,15 +127,21 @@ path = "src/agent_comms/__init__.py"
 [tool.uv.sources]
 # Our own siblings follow their main branch: `branch`, not a `@main` URL, which uv records as a
 # revision pin that no refresh moves (2026-12-09: NRA stayed at cc3af64b while main moved on).
+arraybridge = { git = "https://github.com/OpenHCSDev/arraybridge", branch = "main" }
 live-surfaces = { git = "https://github.com/OpenHCSDev/live-surfaces", branch = "main" }
 metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
 nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor", branch = "main" }
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
 polystore = { git = "https://github.com/OpenHCSDev/polystore", branch = "main" }
+pycodify = { git = "https://github.com/OpenHCSDev/pycodify", branch = "main" }
 python-introspect = { git = "https://github.com/OpenHCSDev/python-introspect", branch = "main" }
 zmqruntime = { git = "https://github.com/OpenHCSDev/ZMQRuntime", branch = "main" }
 
 [tool.uv]
+override-dependencies = [
+    "arraybridge",
+    "pycodify",
+]
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true } }]
 
 [tool.pytest.ini_options]
