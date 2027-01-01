@@ -275,8 +275,8 @@ class ClientTypeErrors(audit.gate.Compared[AgentCommsProject]):
         """Mypy resolves the client's other imports from the installed environment, which no
         content key names, so each comparison checks afresh under mypy's own cache."""
         selected = cls.selected(client)
-        cache = repo.beside("mypy-clients") / client.name / side.family_name
         with tempfile.TemporaryDirectory(prefix="gate-client-") as scratch:
+            cache = Path(scratch, "mypy-cache")
             repo.extract(ref, Path(scratch), "src")
             revision = Path(scratch, "src")
             # The client checks under its own configuration, from its checkout.

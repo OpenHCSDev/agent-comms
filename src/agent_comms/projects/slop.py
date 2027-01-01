@@ -79,7 +79,7 @@ class DeleteCopyDerivation(Derivation, declared_name="delete-copy"):
 
 
 @dataclass(frozen=True)
-class OwnerLine(WireValue):
+class OwnerLine(WireValue[JsonValue]):
     """The declaration a slop citation names as the owner of the restated fact.
 
     A ``file.py:line`` string names a line on main; ``{"created": "file.py:line"}``

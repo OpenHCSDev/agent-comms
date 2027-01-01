@@ -57,8 +57,7 @@ from typing import (
 from metaclass_registry.declared_family import DeclaredFamily
 from python_introspect.nominal.field_codec import FieldCodec, Id128
 from python_introspect.nominal.sealed import Sealed
-from zmqruntime.remote_access import (
-    DEFAULT_WORKER_INITIALIZER,
+from zmqruntime.remote_access.worker_pool import (
     BoundWorkerInitializer,
     ForkedTemplate,
     ForkedWorkers,

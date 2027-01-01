@@ -23,8 +23,8 @@ from agent_comms.planning.phase_evidence_declarations import (
     EvidenceRead,
     MainTree,
     PhaseEvidence,
-    PlanReadingContract,
 )
+from agent_comms.planning.plan_phase_base import PhaseReading
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.projects.git_errors import GitCommandError
@@ -32,7 +32,7 @@ from agent_comms.projects.repo import Repo
 
 
 @dataclass(frozen=True)
-class PlanReading(PlanReadingContract):
+class PlanReading(PhaseReading):
     """One look at the plans: the order history and the plan repository's main.
 
     Each evidence is read once per reading, however many phases wait on it."""

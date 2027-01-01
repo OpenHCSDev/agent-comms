@@ -62,7 +62,7 @@ from agent_comms.planning.orders import (
     UnmergedListedPullRequest,
 )
 from agent_comms.planning.owner_requests import NewestOpenRequest, OwnerRequestId
-from agent_comms.planning.plan_phase_base import PhaseTask, PlanPhase
+from agent_comms.planning.plan_phase_base import PhaseReading, PhaseTask, PlanPhase
 from agent_comms.planning.plan_reading import PlanReading
 from agent_comms.projects.checkouts import Checkout, CheckoutStart
 from agent_comms.projects.repo import Repo
@@ -256,7 +256,11 @@ class CheckedPhaseTask(FiledProblem, PhaseTask[Comms, PlanPhase]):
             raise ValueError("A phase task needs a finite positive review interval.")
 
     def start(
-        self, comms: Comms, assigner: Thread, phase: type[PlanPhase], reading: PlanReadingContract
+        self,
+        comms: Comms,
+        assigner: Thread,
+        phase: type[PlanPhase],
+        reading: PhaseReading,
     ) -> None:
         if not phase.ready(reading) or phase.ordered(reading):
             return
