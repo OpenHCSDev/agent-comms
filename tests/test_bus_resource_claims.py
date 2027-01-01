@@ -8,8 +8,8 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.messaging.message_reads import RecordBuilder
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
@@ -26,6 +26,7 @@ from agent_comms.messaging.envelope_claim_transitions import (
     WakeClaims,
 )
 from agent_comms.messaging.initial_origin import HumanOrigin
+from agent_comms.messaging.message_reads import RecordBuilder
 from agent_comms.messaging.messages import (
     BusCapability,
     BusProjectionTables,
@@ -43,7 +44,7 @@ from agent_comms.messaging.messages import (
     ReplayedHolders,
     StoredHolders,
 )
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec, InputId, TurnId
+from agent_comms.nominal.field_codec import ClaimId, InputId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_status import RunningThreadStatus, StoppedThreadStatus

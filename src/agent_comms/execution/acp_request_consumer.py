@@ -4,9 +4,10 @@ import re
 
 from acp.schema import PromptRequest, PromptResponse
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import MalformedRecord
 
-from agent_comms.execution import acp_extension
 from agent_comms.coordination.errors import Refused
+from agent_comms.execution import acp_extension
 from agent_comms.execution.acp_extension import (
     ClearQueueRequest,
     CompactRequest,
@@ -15,7 +16,7 @@ from agent_comms.execution.acp_extension import (
     decode_request,
     encode_request,
 )
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
+from agent_comms.nominal.field_codec import AcpSessionId
 
 
 class AcpRequestConsumer(MroDispatch):

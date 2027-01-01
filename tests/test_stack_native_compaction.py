@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,32 +15,31 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Unresolved
 
 import agent_comms.execution.agent_events as ae
 import agent_comms.execution.backend as backend
-from agent_comms.execution.acp import CommsAgent
 from agent_comms.comms import wire
+from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.acp_extension import CompactionChangedUpdate, decode_updates
+from agent_comms.execution.coding_child import CodingChild, ToollessMode
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
+from agent_comms.execution.native_session_files import NativeAgentSettings
+from agent_comms.execution.persistent_pi_session import PersistentPiSession
 from agent_comms.execution.pi_vocabulary import OverflowCompactionReason, ThresholdCompactionReason
 from agent_comms.execution.queued_input import InitialInput
-from dataclasses import replace
-from agent_comms.execution.native_session_files import NativeAgentSettings
-from agent_comms.execution.coding_child import CodingChild, ToollessMode
-from agent_comms.nominal.field_codec import FieldCodec, InputId
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.thread_catalog import ThreadCatalog
 from agent_comms.registry.thread_text import ThreadText
 from agent_comms.registry.threads import NativeThread
-from agent_comms.execution.coding_child import CodingChild, ToollessMode
-from agent_comms.nominal.lifecycle_capability import Unresolved
-from agent_comms.execution.persistent_pi_session import PersistentPiSession
-from agent_comms.registry.activity import ActivityState
-from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.team.deal_delivery import EmptyDealDelivery
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from bus_record_fixture import prepare_native_comms
 from conftest import answer_rules
 from native_backend_fixture import AnnouncedInputStart, NativeBackendFixture

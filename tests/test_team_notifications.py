@@ -1,4 +1,5 @@
 import sqlite3
+
 """Committed notifications survive a new watcher and use the real publisher/readers."""
 
 import asyncio
@@ -12,6 +13,8 @@ from dataclasses import dataclass, field, replace
 from multiprocessing import Pipe
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.cli_bridges.codex_protocol import RateLimitsResponse
@@ -36,8 +39,7 @@ from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_page import MessagePageRequest
 from agent_comms.messaging.messages import ConversationRole, InfoKind, Message
 from agent_comms.messaging.read_basis import DMDisplayScope
-from agent_comms.nominal.field_codec import FieldCodec, OrderId
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import OrderId
 from agent_comms.planning.orders import ProgressRead
 from agent_comms.planning.plan_phases import (
     BusInterfacePhase,

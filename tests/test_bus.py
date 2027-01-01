@@ -1,4 +1,3 @@
-from conftest import latest_addressed
 import ast
 import json
 import os
@@ -13,6 +12,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import GitCommitText
 
 import fixture_git
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
@@ -60,7 +60,7 @@ from agent_comms.messaging.messages import (
     TeamUpdatePosition,
 )
 from agent_comms.messaging.read_basis import RepliesDisplayScope
-from agent_comms.nominal.field_codec import GitCommitText, MessageId, MessageIdText
+from agent_comms.nominal.field_codec import MessageId, MessageIdText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.typed_table import (
@@ -73,6 +73,7 @@ from agent_comms.storage.typed_table import (
 )
 from agent_comms.task_attachments.team_pings import TeamUpdate, TeamUpdateNotice
 from bus_record_fixture import publication_processes, record_from
+from conftest import latest_addressed
 
 
 @dataclass(frozen=True)

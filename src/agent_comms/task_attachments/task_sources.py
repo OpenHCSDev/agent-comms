@@ -8,19 +8,20 @@ from functools import partial
 from typing import Annotated, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, WireOmitDefault
 
-from agent_comms.execution import input_attempt
+import agent_comms.messaging.messages as messages
+import agent_comms.messaging.retained_task_facts as task_facts
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution import input_attempt
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.input_root_authority import InputLookup
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.message_reads import MessageReferencesRead
 from agent_comms.messaging.message_reference import MessageReference
-import agent_comms.messaging.messages as messages
-import agent_comms.messaging.retained_task_facts as task_facts
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
-from agent_comms.nominal.field_codec import FieldCodec, TurnId, WireOmitDefault
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.planning.owner_requests import OwnerRequestId, RequestDirective
 from agent_comms.planning.task_scope import TaskScope, TaskScopeSelection
 from agent_comms.registry.registry_names import RegistryNames
@@ -479,8 +480,8 @@ class Constraint(ModelTaskDeclaration):
         return (task_facts.ConstraintTaskFact(message),)
 
 
-from agent_comms.working_memory.working_memory_labels import ClassifierVersion, JevClassifier
 from agent_comms.messaging.publisher import PublicationSnapshot
+from agent_comms.working_memory.working_memory_labels import ClassifierVersion, JevClassifier
 
 
 @dataclass(frozen=True, kw_only=True)

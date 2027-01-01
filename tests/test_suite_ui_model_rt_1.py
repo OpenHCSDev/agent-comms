@@ -1,102 +1,87 @@
 """Consolidated ui_model behavioral regression suite (8 modules, 25 tests)."""
 
 import asyncio
+import errno
+import io
+import multiprocessing
+import pickle
+import socket
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from itertools import count
+from multiprocessing import Pipe
+from pathlib import Path
 from queue import SimpleQueue
 from threading import Event, Thread
-from agent_comms.comms import wire
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
-from agent_comms.transport.tools.sidebar import (
-    CommsChannelTool,
-    CommsRegistrySliceTool,
-    CommsThreadPresentationTool,
-)
+
 import pytest
-from agent_comms.ui_model.observation import (
-    CoreReadAnswered,
-    CoreReadOperation,
-    ObservationProcess,
-    ObserverUnattached,
-    UnencodableReply,
-)
-from agent_comms.ui_model.observation_service import LocalRouteObservation
-import socket
+from aiohttp import WSMsgType, web
+from aiohttp.test_utils import TestClient, TestServer
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
+from agent_comms.comms import wire
+from agent_comms.coordination.errors import ContendedRead
 from agent_comms.messaging.message_notification import (
     CapturedNotificationWindow,
     NoNotificationWindow,
 )
-from agent_comms.ui_model.observation import (
-    ObserveSidebar,
-    ReadAnswered,
-    SidebarResult,
-    ViewerEnd,
+from agent_comms.messaging.revision_views import StatusView
+from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.presentation import WireRevision
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.registry_store import RegistryStore
+from agent_comms.registry.threads import ExternalThread, NativeThread
+from agent_comms.storage.file_observation import FileRevision
+from agent_comms.storage.store_files import StoreGuard, StoreLockBusyError, StoreLockContention
+from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
+from agent_comms.transport.tools.sidebar import (
+    CommsChannelTool,
+    CommsRegistrySliceTool,
+    CommsRegistryTool,
+    CommsThreadPresentationTool,
 )
-from agent_comms.ui_model.observation_service import (
-    ObservationService,
-    ServiceEnd,
-)
-from observation_pass_fixture import watched_pass
-import multiprocessing
 from agent_comms.ui_model.observation import (
+    CoreReadAnswered,
+    CoreReadOperation,
     ObservationEnded,
     ObservationProcess,
-    ObserverDied,
-    ObserverRetired,
-    StopObserving,
-)
-from itertools import count
-from multiprocessing import Pipe
-from pathlib import Path
-from agent_comms.messaging.revision_views import StatusView
-from agent_comms.presentation import WireRevision
-from agent_comms.storage.file_observation import FileRevision
-from agent_comms.ui_model.observation import (
     ObservationStep,
     ObserveNotifications,
+    ObserverDied,
+    ObserverRetired,
+    ObserverUnattached,
     ObserveSidebar,
     ObserveTeamHud,
     ObserveThreads,
+    ReadAnswered,
+    ReadBusy,
+    ReadRefused,
+    SidebarResult,
+    StopObserving,
+    UnencodableReply,
+    ViewerEnd,
 )
 from agent_comms.ui_model.observation_service import (
+    LocalRouteObservation,
     NotificationReading,
     ObservationService,
     ReadingObservation,
+    ServiceEnd,
     SidebarReading,
     TeamHudReading,
     ThreadReading,
 )
-from native_unread_fixture import has_indexing_unread
-from agent_comms.registry.threads import ExternalThread
+from agent_comms.ui_model.observation_wire import (
+    PeerRecordUnreadable,
+    RelayConnection,
+    relay_frames,
+)
 from agent_comms.ui_model.sidebar import ObservedSidebar, SidebarModel
 from agent_comms.ui_model.unread import ExactUnread, IndexingUnread, UnreadPresentation
 from conftest import installed_comms
-import pickle
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.ui_model.observation import ObserveSidebar, ViewerEnd
-from agent_comms.ui_model.observation_service import ServiceEnd
-from agent_comms.ui_model.observation_wire import PeerRecordUnreadable
-from aiohttp import WSMsgType, web
-from aiohttp.test_utils import TestClient, TestServer
-from agent_comms.ui_model.observation_wire import RelayConnection, relay_frames
-import errno
-import io
-from agent_comms.coordination.errors import ContendedRead
-from agent_comms.registry.registry_store import RegistryStore
-from agent_comms.storage.store_files import StoreGuard, StoreLockBusyError, StoreLockContention
-from agent_comms.transport.tools.sidebar import CommsRegistryTool
-from agent_comms.ui_model.observation import (
-    CoreReadAnswered,
-    CoreReadOperation,
-    ReadBusy,
-    ReadRefused,
-)
-from agent_comms.ui_model.observation_service import ObservationService
+from native_unread_fixture import has_indexing_unread
+from observation_pass_fixture import watched_pass
 from test_locked_store import _hold_store_write, event, process
-
 
 # --- test_core_read_reply.py ---
 

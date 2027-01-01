@@ -3,8 +3,9 @@ changes another thread's goal, except under a protected pause."""
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import (
     GoalPrecondition,
     OwnerInvocable,

@@ -18,11 +18,13 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self, TextIO
 
 from metaclass_registry.declared_family import DeclaredFamily, UntaggedRecords
+from python_introspect.nominal.field_codec import FieldCodec, RecordMember, WireOmitDefault
+from python_introspect.nominal.lifecycle_capability import Active, LifecycleCapability, Pending
 
 from agent_comms.cli_verbs.cli_result import ResultShower, TargetEditRecord
 from agent_comms.comms import Comms, wire
-from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import CoordinationError
+from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
 from agent_comms.execution.launch_runtime import LaunchRuntime, RecordedRuntime, RestartEnvironment
@@ -34,8 +36,7 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.restart_refusals import RestartRefusal
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.nominal.field_codec import FieldCodec, RecordMember, RestartId, WireOmitDefault
-from agent_comms.nominal.lifecycle_capability import Active, LifecycleCapability, Pending
+from agent_comms.nominal.field_codec import RestartId
 from agent_comms.registry.thread_identity import (
     OwnerIdentity,
     RecordedThreadIncarnation,

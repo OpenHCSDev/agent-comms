@@ -7,6 +7,8 @@ from dataclasses import dataclass, replace
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, TextRepresentation
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability
 
 from agent_comms.errors import RelationViolationError, ThreadNotStoppedError, ThreadNotVisibleError
 from agent_comms.execution.process_platform import (
@@ -24,8 +26,6 @@ from agent_comms.execution.turn_lease import (
 )
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_send_reads import PresenceMessageSender
-from agent_comms.nominal.field_codec import FieldCodec, TextRepresentation
-from agent_comms.nominal.lifecycle_capability import LifecycleCapability
 from agent_comms.planning.goals import OrphansHolds
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.presence_reads import PresenceEntry, PresenceSnapshot, PresenceThread

@@ -24,23 +24,26 @@ import sys
 import tempfile
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.comms import wire
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_files import FileUpload
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.connector import CommsSendTool
+from agent_comms.transport.served_tools.served import (
+    ServedCommsHistoryTool as CommsHistoryTool,
+)
+from agent_comms.transport.served_tools.served import (
+    ServedCommsUserSendTool,
+)
 from agent_comms.transport.served_tools.ui_reads import ServedCommsConversationPageTool
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
 from agent_comms.transport.tools.inbox import CommsInboxTool
-from agent_comms.transport.served_tools.served import (
-    ServedCommsHistoryTool as CommsHistoryTool,
-    ServedCommsUserSendTool,
-)
 from agent_comms.transport.tools.sidebar import CommsUserSendTool
 
 EXPECTED = (

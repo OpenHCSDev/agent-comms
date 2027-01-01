@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import GitCommitText, WireOmitDefault
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.commands import InstallCommands
@@ -20,7 +21,6 @@ from agent_comms.installer.probes.interpreter import (
     RecordedProjectBuild,
 )
 from agent_comms.installer.runtime_record import RecordedResolution, RuntimePackage
-from agent_comms.nominal.field_codec import GitCommitText, WireOmitDefault
 from agent_comms.projects.git_errors import FailedGitCommand
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName

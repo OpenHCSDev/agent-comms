@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import compile_decoder
 
 import agent_comms
 import agent_comms_hooks
@@ -25,18 +26,18 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp import CommsClient
 from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.config_options import ThinkingLevelConfigOption
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestartEnvironment
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.owner_cutover import PreserveOwnerRuntime
 from agent_comms.execution.owner_lifecycle import OwnerRestartSelection
 from agent_comms.execution.pi_vocabulary import ThinkingLevelField
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.execution.session_file import NoSessionFile
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
 from agent_comms.installer.native_package import MANIFEST
-from agent_comms.nominal.field_codec import AcpSessionId, GoalId, TurnId, compile_decoder
+from agent_comms.nominal.field_codec import AcpSessionId, GoalId, TurnId
 from agent_comms.planning.goal_states import BlockedGoal
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
@@ -46,8 +47,8 @@ from agent_comms.registry.thread_text import GivenThreadText
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
-from agent_comms.transport.tool_caller import NoThreadCaller
 from agent_comms.transport.served_tools.served import ServedCommsResourcesTool as CommsResourcesTool
+from agent_comms.transport.tool_caller import NoThreadCaller
 from delivery_owner_fixture import FakeClient, canonical_agent
 from native_backend_fixture import NativeBackendFixture, native_backend_fixture
 

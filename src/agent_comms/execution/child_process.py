@@ -55,8 +55,24 @@ from typing import (
 )
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, Id128
+from python_introspect.nominal.sealed import Sealed
+from zmqruntime.remote_access.worker_pool import (
+    BoundWorkerInitializer,
+    ForkedTemplate,
+    ForkedWorkers,
+    HelperWorkers,
+    SpawnedWorkers,
+    WorkerInitializer,
+)
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.async_retirement import (
+    AsyncWork,
+    ChildRetirementCancelled,
+    ChildRetirementFailed,
+    join_retirement,
+)
 from agent_comms.execution.child_outcome import (
     ChildOutcome,
     DetachedExitOutcome,
@@ -65,30 +81,20 @@ from agent_comms.execution.child_outcome import (
     TimedOutOutcome,
 )
 from agent_comms.execution.host_platform import (
+    AndroidHostFilesystem,
     CurrentPlatform,
+)
+from agent_comms.execution.host_platform import (
     RelayEnding as RelayEnding,
-)
-from agent_comms.execution.async_retirement import (
-    AsyncWork,
-    ChildRetirementCancelled,
-    ChildRetirementFailed,
-    join_retirement,
-)
-from agent_comms.execution.host_platform import AndroidHostFilesystem
-from agent_comms.execution.process_identity import (
-    IS_POSIX,
-    STOP_GRACE_SECONDS,
-)
-from agent_comms.execution.helper_workers import (
-    ForkedTemplate,
-    ForkedWorkers,
-    HelperWorkers,
-    SpawnedWorkers,
 )
 from agent_comms.execution.launch_runtime import (
     INHERITED_ENVIRONMENT,
     LaunchRuntime,
     RestoredRuntime,
+)
+from agent_comms.execution.process_identity import (
+    IS_POSIX,
+    STOP_GRACE_SECONDS,
 )
 from agent_comms.execution.process_platform import (
     DarwinProcessOperations,
@@ -107,13 +113,7 @@ from agent_comms.installer.native_build_inputs import (
     GitLaunch,
     StdioOptions,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    Id128,
-)
-from agent_comms.nominal.sealed import Sealed
 from agent_comms.storage.locked_store import ClosableResource
-
 
 
 @dataclass(frozen=True)
@@ -815,6 +815,10 @@ class ReadWork(AsyncWork):
         pending.cancel()
 
 
+def _noop_worker_initializer() -> None:
+    return None
+
+
 class WorkerStart(ABC):
     """How the application gets the processes it lends CPU work to: its render workers, the
     workers that read and decode a remote Core's replies. Each platform declares its member
@@ -824,8 +828,12 @@ class WorkerStart(ABC):
         """Whatever the member needs done before a UI takes the terminal; nothing by default."""
 
     @abstractmethod
-    def workers(self, max_workers: int, initializer: Callable[..., object] | None = None,
-                initargs: tuple[object, ...] = ()) -> HelperWorkers:
+    def workers(
+        self,
+        max_workers: int,
+        initializer: Callable[..., object] = _noop_worker_initializer,
+        initargs: tuple[object, ...] = (),
+    ) -> HelperWorkers:
         """Workers that each run ``initializer`` once, then the calls submitted to them."""
 
 
@@ -862,10 +870,15 @@ class HelperStart(WorkerStart):
     def retire(self) -> None:
         """Release any process-wide helper infrastructure started by ``prepare``."""
 
-    def workers(self, max_workers: int, initializer: Callable[..., object] | None = None,
-                initargs: tuple[object, ...] = ()) -> HelperWorkers:
-        return SpawnedWorkers(max_workers=max_workers, mp_context=self.context(),
-                              initializer=initializer, initargs=initargs)
+    def workers(
+        self,
+        max_workers: int,
+        initializer: Callable[..., object] = _noop_worker_initializer,
+        initargs: tuple[object, ...] = (),
+    ) -> HelperWorkers:
+        init_hook: WorkerInitializer = BoundWorkerInitializer(fn=initializer, args=initargs)
+        method = self.context()._name
+        return SpawnedWorkers(max_workers=max_workers, start_method=method, initializer=init_hook)
 
 
 class SpawnedHelper(HelperStart):
@@ -886,9 +899,14 @@ class ForkedStart(WorkerStart):
         its workers hold the modules loaded by then."""
         ForkedTemplate.current()
 
-    def workers(self, max_workers: int, initializer: Callable[..., object] | None = None,
-                initargs: tuple[object, ...] = ()) -> HelperWorkers:
-        return ForkedWorkers(max_workers, initializer, initargs)
+    def workers(
+        self,
+        max_workers: int,
+        initializer: Callable[..., object] = _noop_worker_initializer,
+        initargs: tuple[object, ...] = (),
+    ) -> HelperWorkers:
+        init_hook: WorkerInitializer = BoundWorkerInitializer(fn=initializer, args=initargs)
+        return ForkedWorkers(max_workers, initializer=init_hook)
 
 
 

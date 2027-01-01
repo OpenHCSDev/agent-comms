@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-from abc import abstractmethod
 import dataclasses
+from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import Argument, FieldCodec, Normalize
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.execution.thread_launch import ThreadLaunch
-from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize
 
 
 @dataclass(frozen=True)

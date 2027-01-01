@@ -1,9 +1,11 @@
 from agent_comms.messaging.channels import JoinedMembership
+
 """Wire message roles, not their senders, decide which toggle hides them."""
 
 from types import SimpleNamespace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.transcript_sources import AssignedTranscriptSource
 from agent_comms.messaging.bus_publication import Delivered
@@ -18,7 +20,6 @@ from agent_comms.messaging.messages import (
     MessageRole,
     NoticeRole,
 )
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,
     UserThreadRole,

@@ -20,28 +20,32 @@ Code hooks deny a PreToolUse event, Core's Pi tool owner raises a tool denial.
 from __future__ import annotations
 
 import json
+import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, BinaryIO, ClassVar, Self
 
 from annotated_types import Ge, Gt, Lt
 from metaclass_registry.declared_family import DeclaredFamily
 from python_introspect.jsonable import RegisteredClassChoices
+from python_introspect.nominal.field_codec import Description, WireName, boundary_decoder
 from python_introspect.validation import validate_annotated_dataclass
 
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
-from agent_comms.nominal.field_codec import (
-    Description,
-    FieldCodec,
-    MalformedRecord,
-    WireName,
+from agent_comms.messaging.compaction_notices import (
+    CompactionNotice,
+    IgnoredCompactionDeal,
+    StartedRuleReading,
 )
+from agent_comms.nominal.compact_text import FieldCodec
+from agent_comms.nominal.field_codec import MalformedRecord
 from agent_comms.projects.rule_probes import Probe
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.storage.store_files import AtomicFile
+from agent_comms.storage.store_files import AtomicFile, StoreGuard
 from agent_comms.team.deal_contracts import RedealsContract, UndealtContract
 from agent_comms.team.deal_delivery import (
     DealDelivery,
@@ -65,16 +69,7 @@ from agent_comms.team.rule_deal_audit import (
     RefreshCycleStore,
     SessionAudit,
 )
-from agent_comms.storage.store_files import StoreGuard
-from contextlib import contextmanager
-import os
-from typing import BinaryIO
-from agent_comms.messaging.compaction_notices import (
-    CompactionNotice,
-    IgnoredCompactionDeal,
-    StartedRuleReading,
-)
-from agent_comms.nominal.field_codec import boundary_decoder
+
 
 class GateNotices(DeclaredFamily):
     """The existing call record's leading byte owns which first event remains to report."""

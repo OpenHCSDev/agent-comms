@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.nominal.field_codec import PathText
+from python_introspect.nominal.field_codec import PathText
+
 from agent_comms.transport.request import ToolRequest, tool_field
 from agent_comms.transport.tool_result import ToolResult
 

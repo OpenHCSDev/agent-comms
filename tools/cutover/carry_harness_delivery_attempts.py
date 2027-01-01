@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Literal
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.cli_bridges.delivery_outcome import EmittedOutcome, Outcome
 from agent_comms.cli_bridges.harness_delivery_states import (
     MonitorEvidence,
@@ -25,7 +27,7 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError
 from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, TranscriptRecordId
+from agent_comms.nominal.field_codec import MessageId, TranscriptRecordId
 from agent_comms.storage.locked_store import RootFile
 from agent_comms.storage.typed_table import (
     SQLiteTableName,

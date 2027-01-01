@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
@@ -10,15 +9,18 @@ from dataclasses import dataclass, replace
 from functools import cached_property, partial
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_sender import PublicSender
-from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.recipient_activity import UnavailableRecipientActivity
 from agent_comms.registry.registry_names import RegistryNames as RegistryNames
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.registry.threads import Thread, ThreadProvenance
+
 
 class NamespaceRead[Member: ThreadIdentitySource, Selection](RegistryNames[Member], ABC):
     __slots__ = ()

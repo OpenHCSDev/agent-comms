@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_verbs.register import RegisterCliCommand
 from agent_comms.coordination.errors import TranscriptChanged
@@ -24,8 +25,8 @@ from agent_comms.execution.turn_item import (
     NativeItemId,
     NativeTurnId,
 )
+from agent_comms.execution.unstarted_runtime import NoNativeTranscriptCursor
 from agent_comms.messaging.bus_read import UiRead
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.thread_text import (
@@ -34,11 +35,10 @@ from agent_comms.registry.thread_text import (
 )
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.file_observation import MissingFile
-from agent_comms.execution.unstarted_runtime import NoNativeTranscriptCursor
 from agent_comms.transcript.transcript_events import AssistantTranscript
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tools.reads import TranscriptPageRead
 from agent_comms.transport.tool_invocation import invoke_tool
+from agent_comms.transport.tools.reads import TranscriptPageRead
 from agent_comms.ui_model.observation import ReadTranscript
 from conftest import installed_comms, transcript_records
 

@@ -3,9 +3,30 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import gzip
+import io
 import json
+import os
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Annotated
+
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
+from formbridge.services.zmq_server_scan_service import ZMQServerScanService
+from python_introspect.nominal.field_codec import FieldCodec, NullMember, WireExclude
+from yarl import URL
+from zmqruntime import EndpointStartupStatus, TransportMode, resolve_transport_mode
+
 from agent_comms.cli_bridges.antigravity_subagents import (
     AntigravityActivityObserver,
     AntigravitySubagentId,
@@ -15,23 +36,15 @@ from agent_comms.cli_bridges.antigravity_subagents import (
     parse_subagent_reply_sender,
     parse_subagent_start,
 )
-from agent_comms.comms import Comms
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import ForkThread, NativeThread
-from agent_comms.transport.background_runs import (
-    BackgroundRunStore,
-    ExitedOutcome,
-    HarnessTaskRun,
-    KilledOutcome,
-    ReturnedOutcome,
-    ToldState,
+from agent_comms.cli_bridges.hook_requests import (
+    AskedUserQuestions,
+    PermissionPromptRequest,
+    PromptedCall,
+    ResidentHookOutput,
 )
-from agent_comms.transport.served_tools.ui_reads import ServedCommsThreadBranchTool
-from agent_comms.transport.tool_caller import PeerCaller
-import subprocess
-import threading
-import time
+from agent_comms.comms import Comms
+from agent_comms.coordination.service_passes import ServicePassStore
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import (
     AllowOnceOption,
     CancelledAnswer,
@@ -43,80 +56,6 @@ from agent_comms.execution.questions import (
     QuestionOption,
     SelectedAnswer,
 )
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.transport.asked_questions import (
-    AskedQuestionRecord,
-    AskedQuestions,
-    AskingCall,
-    QuestionSettledError,
-)
-from agent_comms.transport.served_tools.served import ServedCommsAnswerQuestionTool
-from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
-from agent_comms.transport.tools.sidebar import ThreadBranch
-from agent_comms_hooks import ToolRefusedError
-import io
-import sys
-from agent_comms.cli_bridges.hook_requests import (
-    AskedUserQuestions,
-    PermissionPromptRequest,
-    PromptedCall,
-    ResidentHookOutput,
-)
-from agent_comms.execution.questions import (
-    CancelledAnswer,
-    FilledAnswer,
-    FormQuestion,
-    PermissionOptionId,
-    PermissionQuestion,
-    SelectedAnswer,
-)
-from agent_comms.transport.asked_questions import AskedQuestions
-from agent_comms.transport.tool_caller import HumanCaller
-from agent_comms_hooks.permission_prompt import PermissionPrompt
-from dataclasses import dataclass
-import gzip
-from types import SimpleNamespace
-from typing import Annotated
-from agent_comms.coordination.service_passes import ServicePassStore
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MessageId,
-    NullMember,
-    UiGrantId,
-    WireExclude,
-)
-from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.team.team_hud import RecipientHud, TeamHud, TeamLoad
-from agent_comms.team.team_hud import ChokeholdReleased
-from agent_comms.transport.connector_caller import UiReadCaller
-from agent_comms.transport.mcp import McpMessage
-from agent_comms.transport.mcp_wire import AnsweredCall, StructuredAnsweredCall
-from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_request import ServedRequest
-from agent_comms.transport.tool_result import ToolResult
-from yarl import URL
-from agent_comms.registry.service_sender import ServiceSender
-from agent_comms.transport.connector_caller import CALLER
-from agent_comms.transport.connector_server import (
-    ApprovalAudience,
-    ApprovalSender,
-    PublicAudience,
-    TailnetAudience,
-)
-from agent_comms.transport.connector_store import (
-    AuthorizationQuery,
-    ConnectorGrants,
-    OAuthClientId,
-    OAuthRedirectUri,
-    digest,
-)
-import base64
-import os
-import sqlite3
-from contextlib import closing
-from aiohttp.test_utils import TestClient, TestServer
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_files import (
     MAX_MESSAGE_FILE_BYTES,
@@ -126,27 +65,67 @@ from agent_comms.messaging.message_files import (
     MessageFilesRead,
 )
 from agent_comms.messaging.message_page import MessagePage
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.messaging.published_message import MessagePublished
-from agent_comms.registry.threads import NativeThread
+from agent_comms.nominal.field_codec import MessageId, UiGrantId
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.agent_settings_wire import ScopedSettingsProjection
+from agent_comms.registry.service_sender import ServiceSender
+from agent_comms.registry.thread_settings import CliTransportMode
+from agent_comms.registry.threads import ExternalThread, ForkThread, NativeThread
 from agent_comms.storage.locked_store import DurableFile, SQLiteFile
 from agent_comms.storage.typed_table import ReconciledFile
-from agent_comms.transport.connector_server import Connector
-from agent_comms.transport.connector_store import ConnectorStore, UiAccess
-from agent_comms.transport.mcp_wire import ToolsCallMessage, ToolsCallReply
+from agent_comms.team.team_hud import ChokeholdReleased, RecipientHud, TeamHud, TeamLoad
+from agent_comms.transport.asked_questions import (
+    AskedQuestionRecord,
+    AskedQuestions,
+    AskingCall,
+    QuestionSettledError,
+)
+from agent_comms.transport.background_runs import (
+    BackgroundRunStore,
+    ExitedOutcome,
+    HarnessTaskRun,
+    KilledOutcome,
+    ReturnedOutcome,
+    ToldState,
+)
+from agent_comms.transport.connector_caller import CALLER, UiReadCaller
+from agent_comms.transport.connector_server import (
+    ApprovalAudience,
+    ApprovalSender,
+    Connector,
+    PublicAudience,
+    TailnetAudience,
+)
+from agent_comms.transport.connector_store import (
+    AuthorizationQuery,
+    ConnectorGrants,
+    ConnectorStore,
+    OAuthClientId,
+    OAuthRedirectUri,
+    UiAccess,
+    digest,
+)
+from agent_comms.transport.mcp import McpMessage
+from agent_comms.transport.mcp_wire import (
+    AnsweredCall,
+    StructuredAnsweredCall,
+    ToolsCallMessage,
+    ToolsCallReply,
+)
 from agent_comms.transport.request import ToolCall, ToolRequest
-from agent_comms.transport.tools.send import CommsSendTool
-from agent_comms.transport.served_tools.served import ServedCommsUserSendTool
+from agent_comms.transport.served_tools.served import (
+    ServedCommsAnswerQuestionTool,
+    ServedCommsUserSendTool,
+)
 from agent_comms.transport.served_tools.ui_reads import (
     ServedCommsConversationPageTool,
     ServedCommsMessageFilesTool,
     ServedCommsMessageFileTool,
+    ServedCommsThreadBranchTool,
 )
-from agent_comms.transport.tools.sidebar import (
-    CommsMessageFilesTool,
-    CommsMessageFileTool,
-    CommsUserSendTool,
-)
-from bus_record_fixture import prepare_native_comms
 from agent_comms.transport.tailnet_buses import (
     PeerHoldsBus,
     PeerOffline,
@@ -156,14 +135,19 @@ from agent_comms.transport.tailnet_buses import (
     TailnetPeer,
     TailnetSelf,
 )
-import socket
-from formbridge.services.zmq_server_scan_service import ZMQServerScanService
-from zmqruntime import EndpointStartupStatus, TransportMode, resolve_transport_mode
-from agent_comms.registry.agent_settings_wire import ScopedSettingsProjection
-from agent_comms.registry.thread_settings import CliTransportMode
+from agent_comms.transport.tool_caller import HumanCaller, PeerCaller, ThreadCaller
+from agent_comms.transport.tool_request import ServedRequest
+from agent_comms.transport.tool_result import ToolResult
+from agent_comms.transport.tools.send import CommsSendTool
 from agent_comms.transport.tools.settings_tools import (
     CommsAgentSettingsTool,
     CommsSetAgentSettingsTool,
+)
+from agent_comms.transport.tools.sidebar import (
+    CommsMessageFilesTool,
+    CommsMessageFileTool,
+    CommsUserSendTool,
+    ThreadBranch,
 )
 from agent_comms.transport.zmq_comms_server import (
     CliAttachedEvent,
@@ -174,7 +158,9 @@ from agent_comms.transport.zmq_comms_server import (
     CommsZMQServer,
     ToolExecutedEvent,
 )
-
+from agent_comms_hooks import ToolRefusedError
+from agent_comms_hooks.permission_prompt import PermissionPrompt
+from bus_record_fixture import prepare_native_comms
 
 # --- test_antigravity_tasks_and_subagents.py ---
 

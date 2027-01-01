@@ -33,16 +33,17 @@ from typing import Annotated, ClassVar, Self
 
 from aiohttp import web
 from metaclass_registry.declared_family import UnknownFamilyMember
+from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    Argument,
+    FieldCodec,
+    MalformedRecord,
+    PathText,
+    WireTransient,
+    boundary_decoder,
+)
 from yarl import URL
 
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.transport.connector_verbs import (
-    LOOPBACK,
-    PORT,
-    ConnectorOptions,
-    ConnectorRootFields,
-    ConnectorVerb,
-)
 from agent_comms.comms import Comms
 from agent_comms.errors import UnexposedToolError
 from agent_comms.execution.child_process import (
@@ -50,37 +51,28 @@ from agent_comms.execution.child_process import (
     Platform,
     SpawnedProcess,
 )
-from agent_comms.installer.native_build_inputs import DetachedChildStdio
-from agent_comms.task_attachments.task_sources import OwnerRequestAttachment
-from agent_comms.transport.bus_context import BusContext
-from agent_comms.transport.connector_oauth import (
-    ClientRegistration,
-    RegisteredClientCredential,
-)
-from agent_comms.transport.connector_server import Connector
-from agent_comms_hooks import ToolRefusedError
-from pydantic import JsonValue
 from agent_comms.execution.launch_root import LaunchRoot, started
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.active_route import CommsRoute
+from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.channel_targets import NamedTarget
-from agent_comms.nominal.field_codec import (
-    Argument,
-    FieldCodec,
-    MalformedRecord,
-    PathText,
-    UiGrantId,
-    WireTransient,
-    boundary_decoder,
-)
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.planning.owner_requests import NewestOpenRequest, RequestSelection
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import DocumentChange
+from agent_comms.storage.store_files import AtomicFile
+from agent_comms.task_attachments.task_sources import OwnerRequestAttachment
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.connector_caller import (
     CALLER,
     ConnectorCaller,
     ConnectorTool,
     UiConnectorTool,
+)
+from agent_comms.transport.connector_oauth import (
+    ClientRegistration,
+    RegisteredClientCredential,
 )
 from agent_comms.transport.connector_profile import (
     MCP_PATH,
@@ -88,9 +80,10 @@ from agent_comms.transport.connector_profile import (
     UiConnectionProfile,
     UiGrantSummary,
 )
+from agent_comms.transport.connector_server import Connector
 from agent_comms.transport.connector_store import (
-    ConnectorStore,
     ConfidentialOAuthClient,
+    ConnectorStore,
     OAuthClientId,
     OAuthRedirectUri,
     PublicOAuthClient,
@@ -98,6 +91,13 @@ from agent_comms.transport.connector_store import (
     UiGrantAccess,
     UiReadAccess,
     digest,
+)
+from agent_comms.transport.connector_verbs import (
+    LOOPBACK,
+    PORT,
+    ConnectorOptions,
+    ConnectorRootFields,
+    ConnectorVerb,
 )
 from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from agent_comms.transport.request import tool_field
@@ -118,15 +118,15 @@ from agent_comms.transport.tool_request import (
     WorkArea,
 )
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.transport.tools.commands import SearchToolLookup
 from agent_comms.transport.tools.orders import CommsHeadVerdictTool, HeadVerdictTool
 from agent_comms.transport.tools.send import CommsSendTool, SendTool
-from agent_comms.transport.tools.commands import SearchToolLookup
 from agent_comms.transport.tools.ui_grant import (
     CommsRenewUiGrantTool,
     RenewUiGrantTool,
     UiGrantRenewed,
 )
-from agent_comms.storage.store_files import AtomicFile
+from agent_comms_hooks import ToolRefusedError
 
 """A JSON-RPC request id, as the client chose it."""
 

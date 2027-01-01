@@ -1,9 +1,39 @@
 from agent_comms.installer.model_listing import CatalogModel
+
 """Consolidated execution behavioral regression suite (15 modules, 55 tests)."""
 
+import asyncio
+import json
+import os
+import shlex
+import sqlite3
 import subprocess
 import sys
+import time
+from abc import abstractmethod
+from contextlib import closing
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Literal
+
 import pytest
+from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    Argument,
+    FieldCodec,
+    JsonShapeFamily,
+    JsonShapeMember,
+    MalformedRecord,
+    SingleFieldValue,
+)
+
+from agent_comms.cli_verbs.new import NewThreadCliCommand
+from agent_comms.cli_verbs.target_fields import TargetField
+from agent_comms.comms import Comms, ThreadConfiguration, wire
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.errors import IdentityConflict
+from agent_comms.execution import pi_events
+from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.acp_extension import decode_updates
 from agent_comms.execution.acp_failure import (
     BackendDeliveryFailure,
@@ -13,105 +43,20 @@ from agent_comms.execution.acp_failure import (
     RequestFailedUpdate,
     RequestFailure,
 )
-from agent_comms.execution.controller import NO_CONTROLLER
-from agent_comms.execution.runtime_observations import (
-    NativeSessionPathObservation,
-    ReportedNativeSessionPath,
-    UnobservedNativeSessionPath,
-)
-from agent_comms.execution.session_updates import encode_updates
-from agent_comms.execution.text_route_update import TextRouteUpdate
-from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.transport.native_tool_transport import AcpUpdateSink
-import json
-from abc import abstractmethod
-from dataclasses import dataclass
-from metaclass_registry.declared_family import DeclaredFamily
-from agent_comms.execution.launch_runtime import ImportPath, NoImportPath, SpecifiedImportPath
-from agent_comms.execution.native_runtime_input import (
-    NativeClaimEpoch,
-    RecordedNativeClaim,
-    UnrecordedNativeClaim,
-)
-from agent_comms.execution.selected.triage import (
-    AbsentTriageDecisionRecord,
-    DecidedTriageRecord,
-    IgnoreSelectedTriage,
-    TriageDecisionRecord,
-)
-from agent_comms.nominal.field_codec import (
-    Argument,
-    FieldCodec,
-    JsonShapeFamily,
-    JsonShapeMember,
-    MalformedRecord,
-    SingleFieldValue,
-    StatusExclude,
-)
-from agent_comms.execution.launch_root import LaunchRoot
-import asyncio
-from contextlib import closing
-import sqlite3
-import time
-from dataclasses import replace
-from pathlib import Path
-from agent_comms.execution.acp import CommsAgent
-from agent_comms.comms import Comms, wire
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.execution.drain_failures import drain_failures
-from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.field_codec import AcpSessionId, TurnId
-from agent_comms.registry.activity import (
-    NativeInputDrainDiagnostic,
-    StoppedDrainDiagnostic,
-    UnavailableDrainDiagnostic,
-)
-from agent_comms.team.standing import InboxUnavailable, UnitDeaf
-from native_backend_fixture import wait_for as until
-from test_acp_private_nk_delivery import _private_comms, _session
-from test_coordinated_runtime import tmp_path as private_root_fixture
-from asked_person_fixture import run_permission_question
-from agent_comms.execution.owner_protocol import OwnerLine, OwnerQuestion
-from agent_comms.execution.questions import PermissionQuestion
-from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.transport.runtime_server import SocketClient
-from dataclasses import dataclass, replace
-from typing import Literal
-from agent_comms.cli_verbs.new import NewThreadCliCommand
-from agent_comms.cli_verbs.target_fields import TargetField
+from agent_comms.execution.backend import TurnOutput
+from agent_comms.execution.channel_coding_tools import CodingToolSocket
 from agent_comms.execution.config_option import CatalogOffer
 from agent_comms.execution.config_options import ConfigOptions, ModelConfigOption
-from agent_comms.execution.native_arguments import NativeArguments
-from agent_comms.execution.runtime_observations import AgentInfo
-from agent_comms.installer.harness_install import InstalledHarness
-from agent_comms.installer.model_listing import CatalogChoice
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.comms import ThreadConfiguration
-from agent_comms.registry.thread_model import (
-    CliInboxSelection,
-    DeclaredModel,
-    ThreadModel,
+from agent_comms.execution.controller import NO_CONTROLLER
+from agent_comms.execution.drain_failures import drain_failures
+from agent_comms.execution.fresh_private_session import create_fresh_private_session
+from agent_comms.execution.launch_root import LaunchRoot
+from agent_comms.execution.launch_runtime import (
+    ImportPath,
+    LaunchRuntime,
+    NoImportPath,
+    SpecifiedImportPath,
 )
-from agent_comms.registry.threads import ModelChoice, NativeThread
-from conftest import installed_comms
-import os
-from agent_comms.execution.channel_coding_tools import CodingToolSocket
-from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
-from agent_comms.execution.pi_payloads import (
-    AssistantMessage,
-    ReportedFlag,
-    ReportedParts,
-)
-from agent_comms.execution.provider_records import (
-    ReportedText,
-    ToolCallContent,
-)
-from agent_comms.transport.native_tool_call import ArgumentRefusal
-from agent_comms.transport.native_tools import NativeToolDeclaration
-from agent_comms.transport.tool_declaration import SelectedToolDenied
-from coding_owner_fixture import OwnerDouble, TurnDouble
-from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.execution.native_arguments import (
     InheritedArguments,
     NamedOption,
@@ -122,56 +67,100 @@ from agent_comms.execution.native_arguments import (
     SelectedModel,
     ValueArgument,
 )
+from agent_comms.execution.native_attestation import ObservedAttestation
+from agent_comms.execution.native_entries import NativeEntry, NativeEvidenceScope
+from agent_comms.execution.native_evidence_read import (
+    PrivateEvidenceRead,
+    VerifiedNativeEvidencePrefix,
+)
+from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.native_pi import NativeEmptyAnswer
+from agent_comms.execution.native_runtime_input import (
+    NativeClaimEpoch,
+    RecordedNativeClaim,
+    UnrecordedNativeClaim,
+)
+from agent_comms.execution.native_session_files import ForkedSession
+from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
+from agent_comms.execution.owner_protocol import OwnerLine, OwnerQuestion
+from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
+from agent_comms.execution.pi_native_backend import PiNativeBackend
+from agent_comms.execution.pi_payloads import (
+    AssistantMessage,
+    ReportedFlag,
+    ReportedParts,
+    StateData,
+)
+from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.pi_vocabulary import (
     HighThinkingLevel,
     NoThinkingOverride,
     OffThinkingLevel,
 )
-from agent_comms.registry.thread_model import (
-    DeclaredModel,
-    ThreadModel,
-    UndeclaredModel,
+from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement, PiOmitted
+from agent_comms.execution.provider_records import (
+    ReportedText,
+    TextContent,
+    ToolCallContent,
+    UnknownContent,
 )
-from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_pi import NativeEmptyAnswer
+from agent_comms.execution.questions import PermissionQuestion
+from agent_comms.execution.runtime_observations import (
+    AgentInfo,
+    NativeSessionPathObservation,
+    ReportedNativeSessionPath,
+    UnobservedNativeSessionPath,
+)
+from agent_comms.execution.selected.triage import (
+    AbsentTriageDecisionRecord,
+    DecidedTriageRecord,
+    IgnoreSelectedTriage,
+    TriageDecisionRecord,
+)
+from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.execution.session_updates import encode_updates
+from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.execution.tracked_turn import (
     PendingTrackedTerminal,
     UnansweredNotifiedTrackedTerminal,
 )
-from agent_comms.execution.native_evidence_read import (
-    PrivateEvidenceRead,
-    VerifiedNativeEvidencePrefix,
-)
-from agent_comms.storage.file_observation import FileRevision
-from test_native_pi import _evidence
-from agent_comms.execution.native_entries import NativeEntry
-from agent_comms.execution.pi_wire import PiOmitted
-from agent_comms.execution.provider_records import ReportedText, TextContent, UnknownContent
-from agent_comms.execution.native_entries import NativeEvidenceScope
-from native_proof_cases import write_proof_rows
-from test_native_pi import INPUT_ID, _evidence
-import shlex
-from agent_comms.comms import wire
-from agent_comms.execution.fresh_private_session import create_fresh_private_session
-from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.native_session_files import ForkedSession
-from agent_comms.execution.pi_native_backend import PiNativeBackend
-from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.registry.threads import NativeThread
-from agent_comms.execution import pi_events
-from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.turn_failure import (
     ModelRequestFailed,
     NativePiTerminalFailure,
     ProviderRetryExhausted,
 )
-from agent_comms.execution.backend import TurnOutput
-from agent_comms.execution.native_attestation import ObservedAttestation
-from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
-from agent_comms.execution.pi_payloads import StateData
-from agent_comms.execution.pi_rpc import PiRpcChannel
-from agent_comms.execution.provider_records import ReportedText
-
+from agent_comms.installer.harness_install import InstalledHarness
+from agent_comms.installer.model_listing import CatalogChoice
+from agent_comms.installer.native_package import VerifiedNativePackage
+from agent_comms.nominal.field_codec import AcpSessionId, StatusExclude, TurnId
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.activity import (
+    NativeInputDrainDiagnostic,
+    StoppedDrainDiagnostic,
+    UnavailableDrainDiagnostic,
+)
+from agent_comms.registry.thread_model import (
+    CliInboxSelection,
+    DeclaredModel,
+    ThreadModel,
+    UndeclaredModel,
+)
+from agent_comms.registry.threads import ModelChoice, NativeThread
+from agent_comms.storage.file_observation import FileRevision
+from agent_comms.team.standing import InboxUnavailable, UnitDeaf
+from agent_comms.transport.native_tool_call import ArgumentRefusal
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
+from agent_comms.transport.native_tools import NativeToolDeclaration
+from agent_comms.transport.runtime_server import SocketClient
+from agent_comms.transport.tool_declaration import SelectedToolDenied
+from asked_person_fixture import run_permission_question
+from coding_owner_fixture import OwnerDouble, TurnDouble
+from conftest import installed_comms
+from native_backend_fixture import wait_for as until
+from native_proof_cases import write_proof_rows
+from test_acp_private_nk_delivery import _private_comms, _session
+from test_coordinated_runtime import tmp_path as private_root_fixture
+from test_native_pi import INPUT_ID, _evidence
 
 # --- test_fact_publication.py ---
 

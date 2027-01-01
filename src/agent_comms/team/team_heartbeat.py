@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from threading import Lock
+from typing import ClassVar
 
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.comms import Comms
@@ -18,9 +19,9 @@ from agent_comms.execution.watch_passes import PreparedWatchPass, WatchPhase
 from agent_comms.execution.worker import trim_allocator_heap
 from agent_comms.messaging.revision_views import OwedAnswerView
 from agent_comms.planning.held_orders import HeldOrders
+from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.orders import ProgressRead, Todo
-from agent_comms.planning.phase_evidence import NominalCensus
-from agent_comms.planning.plan_reading import PlanReadings
+from agent_comms.planning.plan_reading import PlanReading, PlanReadings
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -51,8 +52,6 @@ from agent_comms.team.team_hud import (
 from agent_comms.team.team_service import TeamService
 from agent_comms.ui_model.hud_groups import HudUnavailableGroup
 from agent_comms.ui_model.teammate_state import TeammateState
-from agent_comms.planning.plan_reading import PlanReading
-from typing import ClassVar
 
 
 @dataclass(frozen=True)

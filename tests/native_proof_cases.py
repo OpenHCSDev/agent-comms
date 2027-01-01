@@ -7,6 +7,8 @@ from collections.abc import Iterable
 from contextlib import closing
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.execution.native_entries import NativeInputEvidenceRead, NoEvidenceRead
 from agent_comms.execution.native_input_proof import (
     NativeContextJournal,
@@ -14,7 +16,7 @@ from agent_comms.execution.native_input_proof import (
     NativeContextRecord,
 )
 from agent_comms.execution.native_session_files import NativeSessionFiles
-from agent_comms.nominal.field_codec import FieldCodec, InputId
+from agent_comms.nominal.field_codec import InputId
 
 
 def read_context_proof(

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from agent_comms.storage.private_path import PrivateSocketRole
-
 import asyncio
 import io
 import os
@@ -30,6 +28,7 @@ from typing import (
 )
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, PathText
 
 from agent_comms.cli_bridges.fd_readiness import ready
 from agent_comms.cli_bridges.session_watch import (
@@ -44,7 +43,7 @@ from agent_comms.coordination.errors import CoordinationError
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.runtime_wire import CrossesRuntimes
-from agent_comms.nominal.field_codec import FieldCodec, PathText
+from agent_comms.storage.private_path import PrivateSocketRole
 from agent_comms_hooks.board import SessionWire
 from agent_comms_hooks.watch import SessionFailure
 

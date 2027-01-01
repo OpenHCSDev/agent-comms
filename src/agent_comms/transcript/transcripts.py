@@ -11,6 +11,8 @@ from pathlib import Path
 from sqlite3 import Connection
 from typing import Annotated, ClassVar, NoReturn
 
+from python_introspect.nominal.field_codec import MalformedRecord, WireName
+
 from agent_comms.coordination.database import (
     CoordinationStore,
     InvalidStore,
@@ -72,13 +74,9 @@ from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.routing import TurnRouting
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import (
-    MalformedRecord,
-    WireName,
-)
-from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.thread_identity import (

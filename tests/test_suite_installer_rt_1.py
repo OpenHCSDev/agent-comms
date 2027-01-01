@@ -1,17 +1,42 @@
 """Consolidated installer behavioral regression suite (9 modules, 27 tests)."""
 
+import ast
 import json
+import os
+import shlex
+import signal
+import subprocess
+import sys
+from contextlib import closing
+from dataclasses import dataclass, replace
 from importlib.metadata import entry_points
-from agent_comms.installer.harness_install import ClaudeCodeHarness
 from pathlib import Path
+from typing import Annotated, ClassVar
+
 import pytest
+from module_layers import OutgoingWire
+from python_introspect.nominal.field_codec import FieldCodec
+
+import fixture_git
 from agent_comms.cli_bridges.claude_protocol import PromptedSubagent
 from agent_comms.cli_bridges.claude_session_state import (
     AnsweredSubagent,
     CallingSubagent,
 )
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
+from agent_comms.cli_bridges.monitor import PauseSession
+from agent_comms.cli_support.cli_runtime import build_parser
+from agent_comms.cli_verbs.planned_reconcile import PlannedReconcileCliCommand
+from agent_comms.comms import Comms, wire
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.installer.active_route import active_route_path
+from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.build_identity import RecordedBuildIdentity, RepositoryCommit
+from agent_comms.installer.commands import InstallCommands
+from agent_comms.installer.harness_install import ClaudeCodeHarness
+from agent_comms.installer.install_choices import RehearsalMode
+from agent_comms.installer.install_report import InstallReport
 from agent_comms.installer.interpreter_operation import (
     PhaseTiming,
     StopServicesPhase,
@@ -19,56 +44,28 @@ from agent_comms.installer.interpreter_operation import (
 )
 from agent_comms.installer.launch import InstallRun
 from agent_comms.installer.logs import InstallLogs
-from agent_comms.installer.request import InstallRequest
-from agent_comms.installer.runtime_record import CorePackage
-from agent_comms.installer.upgrade_records import FreshRehearsal, RehearsedUpgrade
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.team.standing import ForkStalled, SlowInstallPhase
-from agent_comms_hooks import SubagentId
-from transcript_record_fixture import transcript_record
-import os
-from agent_comms.installer.backup import StoreBackup
-import signal
-import subprocess
-import sys
-from dataclasses import dataclass, replace
-from agent_comms.comms import Comms, wire
-from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.installer.active_route import active_route_path
-from agent_comms.installer.install_choices import RehearsalMode
-from agent_comms.installer.install_report import InstallReport
-from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.installer.refusals import UpgradeRefused
-from agent_comms.installer.upgrade import upgrade
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.registry_store import RegistryStore
-from agent_comms.registry.thread_text import GivenThreadText
-from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.locked_store import InstallationFiles, LiveFilesRequest, RegistryFile
-from bus_record_fixture import prepare_native_comms
-from agent_comms.installer.probes.packages import PreparePackageProbe
-from agent_comms.installer.runtime_preparation import RuntimePreparation
-from agent_comms.installer.publication import RuntimePublication
-from agent_comms.installer.runtime_resolution import RuntimeResolution
-import ast
-import shlex
-from module_layers import OutgoingWire
-import fixture_git
-from agent_comms.cli_bridges.monitor import PauseSession
-from agent_comms.installer.commands import InstallCommands
-from agent_comms.installer.refusals import RuntimeWireChanged
-from agent_comms.installer.upgrade_phases import Stack
-from contextlib import closing
-from typing import Annotated, ClassVar
-from agent_comms.cli_support.cli_runtime import build_parser
-from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
-from agent_comms.cli_verbs.planned_reconcile import PlannedReconcileCliCommand
-from agent_comms.errors import RelationViolationError
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.probes.carry import Carried, Carry, WriterOwnedOpeningProbe
+from agent_comms.installer.probes.packages import PreparePackageProbe
+from agent_comms.installer.publication import RuntimePublication
+from agent_comms.installer.refusals import RuntimeWireChanged, UpgradeRefused
+from agent_comms.installer.request import InstallRequest
+from agent_comms.installer.runtime_preparation import RuntimePreparation
+from agent_comms.installer.runtime_record import CorePackage
+from agent_comms.installer.runtime_resolution import RuntimeResolution
+from agent_comms.installer.upgrade import upgrade
+from agent_comms.installer.upgrade_phases import Stack
+from agent_comms.installer.upgrade_records import FreshRehearsal, RehearsedUpgrade
+from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.registry_store import RegistryStore
+from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.registry.thread_text import GivenThreadText
+from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import (
+    InstallationFiles,
     LiveFilesRequest,
+    RegistryFile,
     RetainedCopyRequest,
     RootFile,
     SQLiteFile,
@@ -83,7 +80,10 @@ from agent_comms.storage.typed_table import (
     WriterOwnedFile,
     WriterOwnedStore,
 )
-
+from agent_comms.team.standing import ForkStalled, SlowInstallPhase
+from agent_comms_hooks import SubagentId
+from bus_record_fixture import prepare_native_comms
+from transcript_record_fixture import transcript_record
 
 # --- test_claude_hook_install.py ---
 

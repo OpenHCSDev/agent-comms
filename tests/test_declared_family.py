@@ -8,11 +8,11 @@ import pytest
 from metaclass_registry import DuplicateRegistryKeyError
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredOrder, RegisteredFamily
 
+from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.execution.acp_failure import ACPFailure
 from agent_comms.execution.native_input_record import NativeInputExecution
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.planning.orders import FoundProgress
-from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 
 
 def test_module_owned_name_lookup_imports_only_its_original_module(tmp_path):
@@ -290,7 +290,7 @@ def test_attachment_names_decode_in_a_process_that_never_imported_their_module()
         "import sys\n"
         "from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment\n"
         "from metaclass_registry.declared_family import UnknownFamilyMember\n"
-        "from agent_comms.nominal.field_codec import FieldCodec\n"
+        "from python_introspect.nominal.field_codec import FieldCodec\n"
         "assert FieldCodec.decode(TaskAttachment, {'kind': 'absent'}) == NoTaskAttachment()\n"
         "assert 'agent_comms.task_attachments.team_pings' not in sys.modules\n"
         "assert 'agent_comms.task_attachments.owner_notices' not in sys.modules\n"
@@ -384,7 +384,8 @@ from pathlib import Path
 from agent_comms.cli_verbs.thread import ThreadCliCommand
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.execution.turn_failure import InputIdUnavailable
-from agent_comms.nominal.field_codec import AttemptId, FieldCodec, GoalId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AttemptId, GoalId, TurnId
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.teammate_state import TeammateState

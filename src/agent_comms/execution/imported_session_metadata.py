@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import WireName
+
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
 from agent_comms.installer.harness_install import Harness
-from agent_comms.nominal.field_codec import WireName
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from io import StringIO
 
 from pydantic import TypeAdapter, ValidationError
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.cli_bridges.cli_protocol import CoreError
 from agent_comms.cli_support.cli_runtime import CliInvocation
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.installer.interpreter_operation import CliProbePhase, RuntimeProbe
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 
 CORE_ERROR = TypeAdapter(CoreError.declared_union())
 

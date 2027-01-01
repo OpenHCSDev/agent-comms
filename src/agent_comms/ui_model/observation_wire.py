@@ -21,10 +21,10 @@ from multiprocessing.process import BaseProcess
 from typing import ClassVar, Protocol
 
 from aiohttp import ClientTimeout, ClientWSTimeout, WSMsgType
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.coordination.errors import CoordinationError, ReadAgain
 from agent_comms.execution.host_platform import RelayEnding
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 
 WEBSOCKET_HEARTBEAT_SECONDS: float = 10.0
 """How often a connector WebSocket pings its peer; a dead half-open socket closes when pong misses."""

@@ -7,6 +7,7 @@ import itertools
 import json
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 import agent_comms.execution.pi_commands as commands
 import agent_comms.execution.pi_events as pi
@@ -30,7 +31,7 @@ from agent_comms.execution.turn_phase import (
     TurnPhase,
 )
 from agent_comms.execution.turn_watchdog import ModelWait, UnboundedWait
-from agent_comms.nominal.field_codec import FieldCodec, InputId, MalformedRecord
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 from native_response_fixture import native_response_session
 

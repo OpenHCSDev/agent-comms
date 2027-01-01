@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from typing import cast
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, RecordMember, SubclassUnion
 
 from agent_comms.cli_verbs.reply_output import ReplyOutput
-from agent_comms.nominal.field_codec import FieldCodec, PresenceExclude, RecordMember, SubclassUnion
+from agent_comms.nominal.field_codec import PresenceExclude
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 
 

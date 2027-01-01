@@ -1,125 +1,75 @@
-from agent_comms.registry.thread_identity import UserThreadRole
 from agent_comms.execution.native_records import CompleteNativeRecord
+from agent_comms.registry.thread_identity import UserThreadRole
+
 """Consolidated execution behavioral regression suite (14 modules, 55 tests)."""
 
-from agent_comms.execution.native_startup import (
-    MeasuredSessionLoad,
-    NativeStartupPolicy,
-    UnmeasuredSessionLoad,
-)
+import asyncio
 import json
+import os
+import shlex
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from contextlib import AsyncExitStack, ExitStack
 from dataclasses import fields, replace
+from functools import partial
 from pathlib import Path
+
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+
+import agent_comms.execution.agent_events as events
+from agent_comms.comms import wire
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import ReadableStore
+from agent_comms.coordination.errors import Refused, ReloadRequired, StaleFence
+from agent_comms.errors import RelationViolationError, StaleAttemptError, UnresolvedAttemptError
+from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.acp_failure import ACPFailure
+from agent_comms.execution.backend import TurnOutput, TurnSession
+from agent_comms.execution.build_observation import FileIdentity
+from agent_comms.execution.channel_coding_tools import OrdinaryGoalRule
+from agent_comms.execution.child_outcome import ExitedOutcome
+from agent_comms.execution.child_process import Platform
+from agent_comms.execution.controller import NO_CONTROLLER
+from agent_comms.execution.input_attempt import (
+    BoundUnknownInput,
+    NotSentInput,
+    ReservedInput,
+    SentInput,
+    UnobservedInputDeliveryScope,
+)
+from agent_comms.execution.input_disposition import InputDispositions, InputDocument
+from agent_comms.execution.input_key import AcpInputKey, BusInputKey
+from agent_comms.execution.launch_runtime import (
+    LaunchRuntime,
+    RestartEnvironment,
+    RestoredRuntime,
+    SetVariable,
+    UnsetVariable,
+)
+from agent_comms.execution.native_arguments import ConfiguredBinary, InheritedArguments
 from agent_comms.execution.native_entries import (
     MessageEntry,
     NativeEntry,
     UnknownEntry,
 )
-from agent_comms.execution.pi_payloads import UserMessage
-from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_session_reopen import PiSessionId
+from agent_comms.execution.native_startup import (
+    MeasuredSessionLoad,
+    NativeStartupPolicy,
+    UnmeasuredSessionLoad,
+)
 from agent_comms.execution.native_transcript import NativeTranscript
-from agent_comms.execution.turn_item import (
-    FreshNativeId,
-    NativeItemId,
-)
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    MalformedRecord,
-    ToolCallId,
-)
-from agent_comms.transcript.transcript_events import (
-    AssistantTranscript,
-    NoticeTranscript,
-    ThinkingTranscript,
-    ToolEndTranscript,
-    ToolStartTranscript,
-    TranscriptEvent,
-    UserTranscript,
-)
-from conftest import transcript_records
-import asyncio
-import os
-import signal
-from functools import partial
-from agent_comms.coordination.errors import ReloadRequired
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.input_attempt import UnobservedInputDeliveryScope
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.input_key import BusInputKey
-from agent_comms.installer.active_route import LocalRoute
-from agent_comms.messaging.owner_scoped_read import (
-    OwnerScopedRead,
-)
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.notification_reads import LiveNotificationRead
-from agent_comms.nominal.field_codec import MessageId
-from agent_comms.planning.goals import NoGoal
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.transport.serving.owned_read import OwnerLiveRead
-from agent_comms.transport.owner_connection import OwnerIdentityChangedError
-from agent_comms.transport.tools.reads import InputDeliveryRead, OwnerGoalRead
-from agent_comms.ui_model.observation import (
-    ObservationProcess,
-    ObserverDied,
-    ReadNotifications,
-    ReadOwnerOperation,
-    StopSidebar,
-)
-from agent_comms.ui_model.observation_service import LocalRouteObservation
-from owner_socket_fixture import declare_owner
-import shlex
-import subprocess
-import sys
-from agent_comms.execution.child_outcome import ExitedOutcome
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
-from agent_comms.projects.work_branches import WorkBranches
-from agent_comms.team.order import CheckRequest
-from agent_comms_hooks.shell_commands import ShellCommand
-from process_tree_fixture import TREE, identities
-from contextlib import AsyncExitStack, ExitStack
-from dataclasses import replace
-from agent_comms.execution.acp import CommsAgent
-from agent_comms.execution.backend import TurnSession
-from agent_comms.execution.channel_coding_tools import OrdinaryGoalRule
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.controller import NO_CONTROLLER
 from agent_comms.execution.owned_send import OwnedSend
 from agent_comms.execution.owned_turn import OwnedTurn
-from agent_comms.execution.queued_input import InitialInput, QueuedInput
-from agent_comms.execution.reservation_rules import ReservationViolationError
-from agent_comms.execution.turn_inbox import InputContent
-from agent_comms.execution.turn_input_source import NoTurnAcceptance
-from agent_comms.nominal.field_codec import AcpSessionId, InputId, OrderId
-from agent_comms.planning.goal_actions import (
-    BlockedGoalAction,
-    ClearGoalAction,
-    OwnerInvocable,
-    PausedGoalAction,
-    SetGoalAction,
-)
-from agent_comms.planning.order_goal_actions import (
-    CreateProblemGoalAction,
-    OrderGoalAction,
-)
-from agent_comms.planning.goal_states import ActiveGoal
-from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.recorded_time import RecordedEventTime
-from compaction_loopback import LoopbackProvider
-from conftest import answer_rules, declare_team, installed_comms
-from native_backend_fixture import native_backend_fixture, wait_for
-from source_revision_fixture import SourceRepository
-from test_todos import order
-from asked_person_fixture import empty_owner_ready, run_permission_question
-from agent_comms.coordination.errors import Refused
-from agent_comms.errors import StaleAttemptError, UnresolvedAttemptError
+from agent_comms.execution.owner_cutover import PreserveOwnerRuntime
+from agent_comms.execution.owner_lifecycle import OwnerLifecycle, OwnerRestartSelection
 from agent_comms.execution.owner_protocol import (
     ClientLine,
     OwnerAnnouncement,
@@ -131,9 +81,17 @@ from agent_comms.execution.owner_protocol import (
     OwnerRpcError,
     OwnerUpdate,
 )
-from agent_comms.nominal.field_codec import GoalId
-from agent_comms.planning.goal_attempts import ReservationConflictError
-from agent_comms.planning.goal_ledger import MissingGoalGenerationError, StorageUncertainError
+from agent_comms.execution.owner_restart import (
+    FencedOwnerBatch,
+    OwnerRestartHandoff,
+    OwnerRestartRequest,
+    RetiredOwnerLaunch,
+    StoppedOwnerFailure,
+)
+from agent_comms.execution.pi_payloads import UserMessage
+from agent_comms.execution.pi_vocabulary import OffThinkingLevel
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import (
     AllowOnceOption,
     FilledAnswer,
@@ -144,95 +102,136 @@ from agent_comms.execution.questions import (
     SelectedAnswer,
     TextField,
 )
-from agent_comms.transport.runtime_server import ClientAnswer
-from agent_comms.execution.worker import OWNER_NICENESS
-import time
-from agent_comms.comms import wire
-from agent_comms.execution.process_identity import NoProcess
-from agent_comms.execution.launch_runtime import RestoredRuntime
-from agent_comms.execution.owner_cutover import PreserveOwnerRuntime
-from agent_comms.execution.owner_lifecycle import OwnerLifecycle, OwnerRestartSelection
-from agent_comms.execution.owner_restart import (
-    FencedOwnerBatch,
-    OwnerRestartRequest,
-    StoppedOwnerFailure,
-)
-from agent_comms.execution.pi_vocabulary import OffThinkingLevel
+from agent_comms.execution.queued_input import DeliveredInput, InitialInput, QueuedInput
+from agent_comms.execution.reservation_rules import ReservationViolationError
 from agent_comms.execution.restart_scope import OwnersNamed
-from agent_comms.registry.owner_release import NoRelease
-from agent_comms.registry.thread_model import DeclaredModel
-from agent_comms.storage.store_files import ExclusiveLock, StoreLockContention, _store_lock
-from bus_record_fixture import configure_local_native, prepare_native_comms, start_source_owner
-from agent_comms.execution.launch_runtime import (
-    LaunchRuntime,
-    RestartEnvironment,
-    SetVariable,
-    UnsetVariable,
-)
-from agent_comms.execution.native_arguments import ConfiguredBinary, InheritedArguments
-from agent_comms.execution.owner_lifecycle import OwnerRestartSelection
-from agent_comms.execution.owner_restart import OwnerRestartHandoff, RetiredOwnerLaunch
-from agent_comms.registry.owner_release import (
-    OwnerReleaseEvidence,
-    ProcessExitedOwnerCompletion,
-    SessionRetiredOwnerCompletion,
-)
-from agent_comms.registry.registry_document import RegistryDocument, RegistrySnapshot
-from agent_comms.registry.thread_identity import (
-    GenerationCounter,
-    OwnerIdentity,
-)
-from agent_comms.registry.registry_document import ThreadRows
-from agent_comms.registry.thread_status import StoppedThreadStatus
-from agent_comms.transport.owner_requests import RetainedOwnerLaunch
-from agent_comms.projects.checkout_allocations import StorageRule
-from agent_comms.transport.owner_connection import OwnerConnection
-from agent_comms.execution.acp_failure import ACPFailure
-from agent_comms.execution.input_attempt import (
-    BoundUnknownInput,
-    NotSentInput,
-    ReservedInput,
-    SentInput,
-)
-from agent_comms.execution.input_disposition import InputDispositions, InputDocument
-from agent_comms.execution.input_key import AcpInputKey
+from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.execution.turn_failure import (
     InputIdUnavailable,
     NativePreflightExit,
     NativePreflightTimeout,
     PromptSendFailed,
 )
-from agent_comms.execution.backend import TurnOutput
-from agent_comms.nominal.field_codec import InputId, TurnId
-from stored_inputs import stored_inputs
-import sqlite3
-import threading
-from contextlib import AsyncExitStack
-import agent_comms.execution.agent_events as events
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.database import ReadableStore
-from agent_comms.coordination.errors import StaleFence
-from agent_comms.execution.queued_input import DeliveredInput
+from agent_comms.execution.turn_inbox import InputContent
+from agent_comms.execution.turn_input_source import NoTurnAcceptance
+from agent_comms.execution.turn_item import (
+    FreshNativeId,
+    NativeItemId,
+)
 from agent_comms.execution.turn_phase import CancellingPhase
-from agent_comms.messaging.messages import AlertKind, ConversationRole, InfoKind, Message, NoticeRole
+from agent_comms.execution.worker import OWNER_NICENESS
+from agent_comms.installer.active_route import LocalRoute
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.messages import (
+    AlertKind,
+    ConversationRole,
+    InfoKind,
+    Message,
+    NoticeRole,
+)
+from agent_comms.messaging.notification_reads import LiveNotificationRead
+from agent_comms.messaging.owner_scoped_read import (
+    OwnerScopedRead,
+)
+from agent_comms.nominal.field_codec import (
+    AcpSessionId,
+    GoalId,
+    InputId,
+    MessageId,
+    OrderId,
+    ToolCallId,
+    TurnId,
+)
+from agent_comms.planning.goal_actions import (
+    BlockedGoalAction,
+    ClearGoalAction,
+    OwnerInvocable,
+    PausedGoalAction,
+    SetGoalAction,
+)
+from agent_comms.planning.goal_attempts import ReservationConflictError
+from agent_comms.planning.goal_ledger import MissingGoalGenerationError, StorageUncertainError
+from agent_comms.planning.goal_states import ActiveGoal
+from agent_comms.planning.goals import NoGoal
+from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
+from agent_comms.planning.order_goal_actions import (
+    CreateProblemGoalAction,
+    OrderGoalAction,
+)
+from agent_comms.projects.checkout_allocations import StorageRule
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.projects.work_branches import WorkBranches
+from agent_comms.registry.owner_release import (
+    NoRelease,
+    OwnerReleaseEvidence,
+    ProcessExitedOwnerCompletion,
+    SessionRetiredOwnerCompletion,
+)
+from agent_comms.registry.registration import Registration
+from agent_comms.registry.registry_document import RegistryDocument, RegistrySnapshot, ThreadRows
+from agent_comms.registry.thread_identity import (
+    GenerationCounter,
+    OwnerIdentity,
+    RecordedThreadIncarnation,
+)
+from agent_comms.registry.thread_model import DeclaredModel
+from agent_comms.registry.thread_status import StoppedThreadStatus
+from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.file_observation import FileRevision
-from bus_history import read_history
-from conftest import publish_initial
-from delivery_owner_fixture import qualified_owner_launch, start_headless_owner
-from test_acp_private_nk_delivery import _session
-from test_coordinated_runtime import _root, tmp_path  # noqa: F401
-import socket
-from agent_comms.execution.build_observation import FileIdentity
-from agent_comms.execution.child_process import Platform
+from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.private_path import (
     PrivateDirectoryRole,
     PrivateFileRole,
     PrivateSocketRole,
     TrustedAncestorRole,
 )
-from agent_comms.registry.registration import Registration
-from agent_comms.storage.locked_store import RegistryFile
-
+from agent_comms.storage.recorded_time import RecordedEventTime
+from agent_comms.storage.store_files import ExclusiveLock, StoreLockContention, _store_lock
+from agent_comms.team.order import CheckRequest
+from agent_comms.transcript.transcript_events import (
+    AssistantTranscript,
+    NoticeTranscript,
+    ThinkingTranscript,
+    ToolEndTranscript,
+    ToolStartTranscript,
+    TranscriptEvent,
+    UserTranscript,
+)
+from agent_comms.transport.owner_connection import OwnerConnection, OwnerIdentityChangedError
+from agent_comms.transport.owner_requests import RetainedOwnerLaunch
+from agent_comms.transport.runtime_server import ClientAnswer
+from agent_comms.transport.serving.owned_read import OwnerLiveRead
+from agent_comms.transport.tools.reads import InputDeliveryRead, OwnerGoalRead
+from agent_comms.ui_model.observation import (
+    ObservationProcess,
+    ObserverDied,
+    ReadNotifications,
+    ReadOwnerOperation,
+    StopSidebar,
+)
+from agent_comms.ui_model.observation_service import LocalRouteObservation
+from agent_comms_hooks.shell_commands import ShellCommand
+from asked_person_fixture import empty_owner_ready, run_permission_question
+from bus_history import read_history
+from bus_record_fixture import configure_local_native, prepare_native_comms, start_source_owner
+from compaction_loopback import LoopbackProvider
+from conftest import (
+    answer_rules,
+    declare_team,
+    installed_comms,
+    publish_initial,
+    transcript_records,
+)
+from delivery_owner_fixture import qualified_owner_launch, start_headless_owner
+from native_backend_fixture import native_backend_fixture, wait_for
+from owner_socket_fixture import declare_owner
+from process_tree_fixture import TREE, identities
+from source_revision_fixture import SourceRepository
+from stored_inputs import stored_inputs
+from test_acp_private_nk_delivery import _session
+from test_coordinated_runtime import _root, tmp_path  # noqa: F401
+from test_todos import order
 
 # --- test_native_startup.py ---
 

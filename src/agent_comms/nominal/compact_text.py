@@ -17,8 +17,7 @@ from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
-
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
     WireExclude,

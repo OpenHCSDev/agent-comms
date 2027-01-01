@@ -45,10 +45,7 @@ from typing import (
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily, declared_words
-
-from agent_comms.errors import RelationViolationError
-from agent_comms.messaging.projection_source import ProducedRow, ProjectionOutputs, ProjectionSource
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldDirective,
     FieldPlan,
@@ -64,7 +61,11 @@ from agent_comms.nominal.field_codec import (
     WireValue,
     compile_decoder,
 )
-from agent_comms.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.errors import RelationViolationError
+from agent_comms.messaging.projection_source import ProducedRow, ProjectionOutputs, ProjectionSource
 from agent_comms.package_stamp import STAMP
 from agent_comms.storage.locked_store import (
     DeclaredFile,
@@ -94,7 +95,6 @@ from agent_comms.storage.store_files import (
     StoreGuard,
     StoreLockFile,
 )
-from agent_comms.nominal.text_digest import TextDigest
 
 RelatedRow = TypeVar("RelatedRow", bound="TypedRow")
 
@@ -2734,7 +2734,7 @@ class TypedTable(
                           table_source)
 
     @classmethod
-    def wire_record(cls, db: sqlite3.Connection, plan: FieldPlan) -> str:
+    def stored_wire_record(cls, db: sqlite3.Connection, plan: FieldPlan) -> str:
         """Project one declared field's stored value into its public wire record."""
         item, = cls._fields_named((plan.name,))
         return item.wire_record(db, plan, cls.declared_name)

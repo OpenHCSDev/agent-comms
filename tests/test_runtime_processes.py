@@ -6,6 +6,8 @@ import sys
 from contextlib import ExitStack
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_platform import (
@@ -19,7 +21,6 @@ from agent_comms.execution.runtime_processes import (
     UnretiredRuntimeProcess,
 )
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
-from agent_comms.nominal.field_codec import FieldCodec
 
 
 def stop(child):

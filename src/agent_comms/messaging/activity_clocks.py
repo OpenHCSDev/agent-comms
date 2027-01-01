@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, fields
 from typing import Self
 
 from metaclass_registry.class_fact import ClassFact
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.messaging.bus_projection_tables import BusDerivedTables
 from agent_comms.messaging.display_sources import SentClocks
@@ -15,7 +16,6 @@ from agent_comms.messaging.projection_source import (
     ProducedRow,
     ProjectionSource,
 )
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import ThreadRole
 from agent_comms.storage.recorded_time import Timestamped
 from agent_comms.storage.typed_table import TypedRow

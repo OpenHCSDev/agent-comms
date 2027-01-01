@@ -22,9 +22,14 @@ from typing import Annotated, ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import ConfigDict
 from pydantic.alias_generators import to_camel
+from python_introspect.nominal.field_codec import (
+    GitCommitText,
+    PathText,
+    WireExclude,
+    projected,
+)
 
 from agent_comms.cli_bridges.wire_models import WireModel
-from agent_comms.nominal.field_codec import GitCommitText, PathText, WireExclude, projected
 from agent_comms.projects.checkout_status import GitHead
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.commit_graph import (
@@ -32,11 +37,11 @@ from agent_comms.projects.commit_graph import (
     CheckoutHistory,
     UnpushedHead,
 )
+from agent_comms.projects.git_errors import GitCommandError, SourceReadFailure
 from agent_comms.projects.git_history import (
     DetachedHead,
     RepositoryReads,
 )
-from agent_comms.projects.git_errors import GitCommandError, SourceReadFailure
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.registry_document import RegistrySnapshot

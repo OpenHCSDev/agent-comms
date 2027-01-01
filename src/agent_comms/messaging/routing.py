@@ -7,6 +7,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    NullMember,
+    PresentMember,
+    RecordMember,
+    SubclassUnion,
+    WireOmitDefault,
+)
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.turn_origin import TurnOrigin
@@ -20,16 +29,7 @@ from agent_comms.messaging.read_basis import (
     MessageDisplayScope,
 )
 from agent_comms.messaging.response_policy import NO_ALIASES
-from agent_comms.nominal.field_codec import (
-    AcpSessionId,
-    FieldCodec,
-    NullMember,
-    PresentMember,
-    RecordMember,
-    SubclassUnion,
-    ThreadLookup,
-    WireOmitDefault,
-)
+from agent_comms.nominal.field_codec import AcpSessionId, ThreadLookup
 from agent_comms.planning.goal_scope import AllGoals, GoalScope
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogDocument

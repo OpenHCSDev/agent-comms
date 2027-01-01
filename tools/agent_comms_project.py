@@ -29,19 +29,19 @@ import stored_formats
 from metaclass_registry.declared_family import DeclaredFamily
 from module_layers import PACKAGE, ClientSources, MaterializedClients, StackClient
 from nominal_refactor_advisor import audit
+from python_introspect.nominal.field_codec import boundary_decoder
 
 import agent_comms
 from agent_comms.coordination import schema as coordination_schema
 from agent_comms.execution.child_process import ForkedProcessPool, SpawnedProcess
-from agent_comms.execution.process_platform import ProcessName
 from agent_comms.execution.launch_runtime import RestoredRuntime
+from agent_comms.execution.process_platform import ProcessName
 from agent_comms.installer.core_stamp import WheelStamp
 from agent_comms.installer.probes.carry import Carry
 from agent_comms.installer.runtime_resolution import StackSources
 from agent_comms.installer.target_tree import STEPS
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import boundary_decoder
-from agent_comms.planning.phase_evidence import MainTree, NominalCensus
+from agent_comms.planning.nominal_census import NominalCensus
+from agent_comms.planning.phase_evidence import MainTree
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.plan_reading import PlanReading
 from agent_comms.projects.checkouts import Checkout
@@ -147,7 +147,7 @@ class AgentCommsProject(audit.project.Project[PlanPhase]):
         # Our own modules are named by their files; Toad's live in another repository, by path.
         return frozenset((
             *(Path(inspect.getfile(module)).relative_to(REPOSITORY)
-              for module in (field_codec, typed_table, coordination_schema)),
+              for module in (typed_table, coordination_schema)),
             *(Path("src", "toad", module) for module in ("agent_schema.py", "db.py")),
         ))
 
@@ -275,8 +275,8 @@ class ClientTypeErrors(audit.gate.Compared[AgentCommsProject]):
         """Mypy resolves the client's other imports from the installed environment, which no
         content key names, so each comparison checks afresh under mypy's own cache."""
         selected = cls.selected(client)
-        cache = repo.beside("mypy-clients") / client.name / side.family_name
         with tempfile.TemporaryDirectory(prefix="gate-client-") as scratch:
+            cache = Path(scratch, "mypy-cache")
             repo.extract(ref, Path(scratch), "src")
             revision = Path(scratch, "src")
             # The client checks under its own configuration, from its checkout.

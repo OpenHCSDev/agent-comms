@@ -29,10 +29,19 @@ from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel, ConfigDict, Field, InstanceOf, PrivateAttr
+from python_introspect.nominal.field_codec import (
+    Argument,
+    FieldCodec,
+    MalformedRecord,
+    Normalize,
+    NullMember,
+    RecordProblems,
+    SingleFieldValue,
+    SubclassUnion,
+    boundary_decoder,
+)
 
-from agent_comms.planning.order_checks import ProjectBoundOrder
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.coordination.errors import DeferredRead
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.launch_root import LaunchRoot, started
@@ -44,33 +53,22 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.messaging.sending import TeamReceipts
-from agent_comms.nominal.field_codec import (
-    Argument,
-    FieldCodec,
-    MalformedRecord,
-    MessageId,
-    Normalize,
-    OrderId,
-    NullMember,
-    RecordProblems,
-    SingleFieldValue,
-    SubclassUnion,
-    boundary_decoder,
-)
+from agent_comms.nominal.field_codec import MessageId, OrderId
 from agent_comms.planning.delivery_evidence import DeliveryEvidence, WorkingEvidence
-from agent_comms.planning.order_goal_actions import CreateProblemGoalAction, OrderGoalAction
 from agent_comms.planning.order_checks import (
     CheckCommand,
     CheckResult,
     CountCheckResult,
     OrderCheck,
+    ProjectBoundOrder,
 )
+from agent_comms.planning.order_goal_actions import CreateProblemGoalAction, OrderGoalAction
 from agent_comms.planning.order_phase import OrderPhase
 from agent_comms.planning.order_words import (
-    directive_word_checks,
     OrderText,
     OrderWords,
     StrikeReason,
+    directive_word_checks,
 )
 from agent_comms.planning.orders import (
     CheckedDelivery,
@@ -84,8 +82,8 @@ from agent_comms.planning.orders import (
     OrderMessage,
     OrderProgress,
     PendingProblemOrder,
-    PullRequests,
     PublicationConversation,
+    PullRequests,
     RecordPullRequest,
     SourceCompletion,
     StrikeTodo,
@@ -94,7 +92,12 @@ from agent_comms.planning.orders import (
     VoidStrikeTodo,
     WithdrawTodo,
 )
-from agent_comms.planning.owner_requests import NewestOpenRequest, OwnerRequestId, RequestLink, RequestSelection
+from agent_comms.planning.owner_requests import (
+    NewestOpenRequest,
+    OwnerRequestId,
+    RequestLink,
+    RequestSelection,
+)
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.problem_findings import (
     ExpectedProblem,
@@ -118,6 +121,7 @@ from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import Slop
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.registry_document import RegisteredTeamProject
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError

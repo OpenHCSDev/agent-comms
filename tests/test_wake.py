@@ -1,4 +1,5 @@
 from agent_comms.messaging.channels import JoinedMembership
+
 """Shadow-only wake and exact-route decisions; live compatibility stays unchanged."""
 
 from dataclasses import replace
@@ -6,6 +7,7 @@ from pathlib import Path
 from typing import Type
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.messaging.audience_manifest import AudiencedMessage, freeze_audience
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
@@ -22,8 +24,8 @@ from agent_comms.messaging.messages import (
 from agent_comms.messaging.response_policy import (
     CollectivePolicy,
     InformationalPolicy,
-    TriagePolicy,
     MentionedPolicy,
+    TriagePolicy,
 )
 from agent_comms.messaging.wake import (
     MessageControl,
@@ -31,7 +33,7 @@ from agent_comms.messaging.wake import (
     SystemControl,
     resolve_wake_cohort,
 )
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ThreadLookup
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,

@@ -9,10 +9,10 @@ from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.discovery import import_module_preserving_root_logging
+from python_introspect.nominal.field_codec import Description, FieldCodec, FieldPlan
 
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.installer.model_listing import CatalogChoice, CliModels
-from agent_comms.nominal.field_codec import Description, FieldCodec, FieldPlan
 from agent_comms.registry.thread_model import CatalogSelection
 from agent_comms.registry.thread_settings import (
     ConfigurationSlot,

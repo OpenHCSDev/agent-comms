@@ -11,26 +11,35 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated, Callable, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    WireName,
+    WireOmitDefault,
+)
 
 from agent_comms.execution.acp_failure import (
     BackendDeliveryFailure,
+)
+from agent_comms.execution.acp_failure import (
     InputFailedUpdate as InputFailedUpdate,
+)
+from agent_comms.execution.acp_failure import (
     RequestFailedUpdate as RequestFailedUpdate,
 )
 from agent_comms.execution.agent_events import CompactionEvent
+from agent_comms.execution.context_reading import ContextReading
 from agent_comms.execution.input_attempt import InputAttempt
 from agent_comms.execution.input_key import IdentifiableUpdate
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.session_updates import AgentCommsUpdate, UpdateBatch
-from agent_comms.execution.context_reading import ContextReading
 from agent_comms.execution.input_origin import InputOrigin, UnattributedInputOrigin
 from agent_comms.execution.native_output import NativeOutputScope
 from agent_comms.execution.native_runtime_input import CurrentNativeCursor
 from agent_comms.execution.owner_protocol import IncompatibleOwner
 from agent_comms.execution.pi_wire import McpLiveAcknowledgement
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.queue_publication import QueuePublication
 from agent_comms.execution.reported_turn import ReportedTurn, ReportedTurnState
+from agent_comms.execution.session_updates import AgentCommsUpdate, UpdateBatch
 from agent_comms.execution.transcript_sources import DraftFold, TranscriptCursor
 from agent_comms.execution.turn_context import ContextManifest
 from agent_comms.execution.turn_inbox import SendNow, TurnInbox
@@ -39,19 +48,15 @@ from agent_comms.nominal.field_codec import (
     AcpSessionId,
     AssignmentId,
     ClaimId,
-    FieldCodec,
     InputId,
-    MalformedRecord,
     MessageId,
     TurnId,
-    WireName,
-    WireOmitDefault,
 )
 from agent_comms.planning.goal_presentation import GoalExecutionControls, GoalSnapshot
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_connection import ThreadConnection
-from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.thread_identity import ClaimedIdentity, ThreadIncarnation
+from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.transcript.transcript_drafts import NoDraft
 from agent_comms.transcript.transcript_wire import (
     CapturedTranscriptRead,

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 
 import pytest
+from python_introspect.nominal.field_codec import PathText
 
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.coordinator import Coordination
@@ -26,7 +27,6 @@ from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import CommittedMessageError, InfoKind, Message
 from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.nominal.field_codec import PathText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, UserThreadRole
 from agent_comms.registry.threads import NativeThread
@@ -217,7 +217,7 @@ def test_cooperating_process_objects_serialize_distinct_user_inputs(tmp_path: Pa
 def test_separate_processes_serialize_one_private_user_identity(tmp_path: Path) -> None:
     comms, _, root_id, _ = _root(tmp_path)
     program = (
-        "import sys\nfrom agent_comms.comms import wire\nfrom agent_comms.messaging.channel_targets import CommandTarget\nfrom agent_comms.nominal.field_codec import FieldCodec\nfrom agent_comms.projects.checkouts import Checkout\nm = wire(sys.argv[1]).messaging.send_user_message(CommandTarget.named('#team'), sys.argv[2], worktree=FieldCodec.decode(Checkout, sys.argv[3]))\nprint(m.seq, m.message_id)"
+        "import sys\nfrom agent_comms.comms import wire\nfrom agent_comms.messaging.channel_targets import CommandTarget\nfrom python_introspect.nominal.field_codec import FieldCodec\nfrom agent_comms.projects.checkouts import Checkout\nm = wire(sys.argv[1]).messaging.send_user_message(CommandTarget.named('#team'), sys.argv[2], worktree=FieldCodec.decode(Checkout, sys.argv[3]))\nprint(m.seq, m.message_id)"
     )
     env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
     processes = [

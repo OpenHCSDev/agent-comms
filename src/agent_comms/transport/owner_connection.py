@@ -14,18 +14,19 @@ from functools import partial
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, ClassVar, Self, cast
 
-from agent_comms.coordination.work import CoordinationWork
-from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
-from agent_comms.execution.owner_protocol import OwnerLine
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,
     SingleFieldValue,
     SubclassUnion,
 )
+
+from agent_comms.coordination.work import CoordinationWork
+from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.owner_protocol import OwnerLine
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation
 from agent_comms.registry.threads import NativeThread, Thread

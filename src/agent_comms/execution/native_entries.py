@@ -13,6 +13,16 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Never, Self, TextIO, cast
 
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    NullMember,
+    RecordedTimestamp,
+    Sha256Text,
+    TimestampText,
+    WireName,
+    WireOmitDefault,
+)
 
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import ImportedMessage
@@ -56,19 +66,9 @@ from agent_comms.execution.transcript_routes import (
     TranscriptProjection,
     _SessionRoutes,
 )
-from agent_comms.execution.turn_item import FreshNativeId, NativeItemId, EntryRoutingSource
+from agent_comms.execution.turn_item import EntryRoutingSource, FreshNativeId, NativeItemId
 from agent_comms.messaging.routing import NoTurnRouting, Routing
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    MalformedRecord,
-    NullMember,
-    RecordedTimestamp,
-    Sha256Text,
-    TimestampText,
-    WireName,
-    WireOmitDefault,
-)
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.recorded_time import GeneratedTimestamp

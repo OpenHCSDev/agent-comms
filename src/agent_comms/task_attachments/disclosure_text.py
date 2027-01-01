@@ -13,16 +13,16 @@ from typing import ClassVar, Hashable
 
 from metaclass_registry.declared_family import DeclaredFamily, FamilyMeta
 from metaclass_registry.mro_dispatch import handles
-from rich.style import Style
-
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldPlan,
-    PublicationExclude,
     ValueDescription,
     ViewColumn,
     ViewExclusion,
 )
+from rich.style import Style
+
+from agent_comms.nominal.field_codec import PublicationExclude
 
 
 class DisclosureKey:

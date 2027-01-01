@@ -6,35 +6,34 @@ import asyncio
 import json
 import sys
 from contextlib import closing
+from pathlib import Path
+
+import aiohttp
 import pytest
 from pydantic import ValidationError
+from python_introspect.nominal.field_codec import RecordProblems
+
+from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
 from agent_comms.cli_bridges.cli_protocol import FailedCoreError, UnavailableCoreError, WatchLine
-from agent_comms.cli_bridges.wire_models import WireModel
-from agent_comms.cli_bridges.shared import Binding, GivenBinding, StoredBinding
-from agent_comms.cli_support.cli_runtime import CliInvocation
-from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.nominal.field_codec import RecordProblems
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.locked_store import SQLiteFile
-from journal_binding_cases import concurrent_bindings
 from agent_comms.cli_bridges.codex_protocol import RPC_RESPONSE, CodexReply, ItemStream
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
-from agent_comms.comms import Comms
-from agent_comms.execution.questions import FilledAnswer, PermissionOptionId, SelectedAnswer
-from agent_comms.transport.asked_questions import AskedQuestions
-from asked_person_fixture import answer_when_asked, until_asked
-from pathlib import Path
-from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
 from agent_comms.cli_bridges.hook_requests import ReminderCall
-from agent_comms.cli_bridges.shared import Binding, BridgeBeginning
-from agent_comms.messaging.channel_targets import ChannelTarget, ThreadTarget
-from agent_comms.registry.threads import ExternalThread
-from agent_comms_hooks.skill import DeckStart, LightPrime, SessionSource
-import aiohttp
 from agent_comms.cli_bridges.opencode_protocol import OpenCodeEvent, OpenCodeReply, OpenCodeStream
-
+from agent_comms.cli_bridges.shared import Binding, BridgeBeginning, GivenBinding, StoredBinding
+from agent_comms.cli_bridges.wire_models import WireModel
+from agent_comms.cli_support.cli_runtime import CliInvocation
+from agent_comms.comms import Comms
+from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.execution.questions import FilledAnswer, PermissionOptionId, SelectedAnswer
+from agent_comms.messaging.channel_targets import ChannelTarget, ThreadTarget
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.registry.threads import ExternalThread, NativeThread
+from agent_comms.storage.locked_store import SQLiteFile
+from agent_comms.transport.asked_questions import AskedQuestions
+from agent_comms_hooks.skill import DeckStart, LightPrime, SessionSource
+from asked_person_fixture import answer_when_asked, until_asked
+from journal_binding_cases import concurrent_bindings
 
 # --- test_cli_error_family.py ---
 

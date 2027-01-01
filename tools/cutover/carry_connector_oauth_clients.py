@@ -1,15 +1,5 @@
 """Bind pre-declaration connector clients to their actual OAuth callback and method."""
 
-from yarl import URL
-from pydantic import JsonValue
-
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.transport.connector_store import (
-    ConnectorGrants,
-    OAuthRedirectUri,
-    PublicOAuthClient,
-    RegisteredClient,
-)
 from cutover.carry_connector_access import (
     AccessCarriedConnectorGrants,
     ConnectorCredentialsCarry,
@@ -17,7 +7,16 @@ from cutover.carry_connector_access import (
     ConvertedConnectorCredentials,
     CurrentConnectorCredentials,
 )
+from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from yarl import URL
 
+from agent_comms.transport.connector_store import (
+    ConnectorGrants,
+    OAuthRedirectUri,
+    PublicOAuthClient,
+    RegisteredClient,
+)
 
 PREVIOUS_CLAUDE_CALLBACK = OAuthRedirectUri(URL("https://claude.ai/api/mcp/auth_callback"))
 

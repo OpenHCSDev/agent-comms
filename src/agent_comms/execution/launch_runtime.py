@@ -12,11 +12,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-import agent_comms
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     JsonShapeFamily,
     JsonShapeMember,
@@ -27,6 +23,10 @@ from agent_comms.nominal.field_codec import (
     WireName,
     WireOmitDefault,
 )
+
+import agent_comms
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 

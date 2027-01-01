@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import ClassVar
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, WireValue
 
-from agent_comms.nominal.field_codec import FieldCodec, WireValue
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.checkout_allocations import StorageRule
 
 
 class RepositorySource(WireValue):

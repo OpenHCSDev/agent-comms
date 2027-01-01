@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from metaclass_registry.class_fact import ClassFact
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.coordination.response_acknowledgement import KeyedResponseAcknowledgement
 from agent_comms.errors import RelationViolationError
@@ -22,16 +23,21 @@ from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.delivery_recipients import DeliveryRecipients
 from agent_comms.messaging.initial_origin import InitialOrigin, OwnerVoiceOrigin
 from agent_comms.messaging.message_directions import MessageDirections
-from agent_comms.messaging.message_reads import MessageDeliveryRead, MessageIdentityRead, MessageWriter, RecordBuilder
+from agent_comms.messaging.message_reads import (
+    MessageDeliveryRead,
+    MessageIdentityRead,
+    MessageWriter,
+    PublishedRecord,
+    RecordBuilder,
+)
 from agent_comms.messaging.message_send_reads import PublishedMessageRead
 from agent_comms.messaging.messages import BusRecord, BusRow, Message
 from agent_comms.messaging.projection_source import ProducedRow
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.registry.presence_reads import ThreadRoleSource
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.storage.typed_table import Column, Generated, sql_literal
 from agent_comms.waking.wake_policy import RecipientDecision
-from agent_comms.messaging.message_reads import PublishedRecord
 
 
 class Delivered(

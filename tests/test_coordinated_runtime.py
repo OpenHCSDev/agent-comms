@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.context_segments.wake import MessageDelivery, SelectedWakeSegment
@@ -16,17 +17,16 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict, PublicationActivationBlocked
 from agent_comms.execution.coordinated_runtime import SelectedExecution, SessionSetupFailed
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_context import TurnContext
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.notification_progress import HumanReadProgress
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import ActiveGoalAction, SetGoalAction
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import UserThreadRole

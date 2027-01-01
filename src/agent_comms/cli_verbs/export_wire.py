@@ -4,9 +4,11 @@ import time
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from python_introspect.nominal.field_codec import Argument, NamedArgumentGroup
+
 from agent_comms.cli_verbs.cli_commands import _duration_seconds
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.messaging.exporting import (
     EverythingScope,
     FullLimit,
@@ -17,7 +19,6 @@ from agent_comms.messaging.exporting import (
     UnsetLimitFlag,
     UnsetScopeFlag,
 )
-from agent_comms.nominal.field_codec import Argument, NamedArgumentGroup
 
 
 @dataclass(frozen=True, kw_only=True)

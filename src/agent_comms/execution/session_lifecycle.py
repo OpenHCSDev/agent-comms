@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
 from typing import cast
@@ -13,6 +14,7 @@ from acp.schema import (
     AgentCapabilities,
     ClientCapabilities,
     CloseSessionResponse,
+    ConfigOptionUpdate,
     Implementation,
     InitializeResponse,
     LoadSessionRequest,
@@ -22,36 +24,57 @@ from acp.schema import (
     PromptCapabilities,
     SessionCapabilities,
     SessionCloseCapabilities,
+    SessionConfigOptionBoolean,
+    SessionConfigOptionSelect,
+    SessionConfigSelectOption,
     SessionInfoUpdate,
+    SetSessionConfigOptionResponse,
     TerminalAuthMethod,
 )
 from pydantic import JsonValue
+from python_introspect.nominal.async_types import UnitTask
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, boundary_decoder
 
 from agent_comms.comms import Comms
+from agent_comms.coordination.errors import IdentityConflict, Refused
 from agent_comms.coordination.work import CoordinationWork
-from agent_comms.coordination.errors import Refused
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate, GoalChangedUpdate
+from agent_comms.execution.agent_backend import ThreadSettingApplier
 from agent_comms.execution.async_retirement import join_retirement
-from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.controller import NO_CONTROLLER, ControllerSeat, SessionController
+from agent_comms.execution.config_option import (
+    CatalogConfigOption,
+    CatalogOffer,
+    InvalidConfigChoice,
+)
+from agent_comms.execution.config_options import ConfigOptions, ConfigurationChanges
+from agent_comms.execution.controller import (
+    NO_CONTROLLER,
+    ControllerSeat,
+    SessionController,
+    SessionUpdateSink,
+)
 from agent_comms.execution.input_key import InputKey, InputKeyText
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.thread_launch import ThreadLaunch
+from agent_comms.execution.native_arguments import SelectedModel
+from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.native_session_files import native_model_context_window
 from agent_comms.execution.owner_protocol import IncompatibleOwner, IncompatibleOwnerError
+from agent_comms.execution.pi_commands import SetThinkingLevel
+from agent_comms.execution.pi_counts import UnreportedCount
+from agent_comms.execution.pi_vocabulary import ThinkingLevel
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.session_effects import SessionEffects
 from agent_comms.execution.session_owner_reads import OwnedSessionLifetime
 from agent_comms.execution.session_reads import SessionConfigurationSource
 from agent_comms.execution.session_updates import encode_updates
+from agent_comms.execution.thread_launch import ThreadLaunch
+from agent_comms.execution.turn_inbox import UseSessionName, UseSettings
 from agent_comms.execution.turn_input_source import NoTurnAcceptance
-from agent_comms.nominal.field_codec import (
-    AcpSessionId,
-    FieldCodec,
-    MalformedRecord,
-    boundary_decoder,
-)
+from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.watched import FileSource
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.thread_identity import (
@@ -60,7 +83,7 @@ from agent_comms.registry.thread_identity import (
     OwnerIdentity,
     ThreadIncarnation,
 )
-from agent_comms.registry.thread_model import ThreadModel
+from agent_comms.registry.thread_model import CatalogSelection, ThreadModel
 from agent_comms.registry.thread_presentation import (
     ExistingSessionLoadPlan,
     FailedSessionLoadPlan,
@@ -68,7 +91,14 @@ from agent_comms.registry.thread_presentation import (
 )
 from agent_comms.registry.thread_status import ActiveThreadPresence
 from agent_comms.registry.thread_text import NoThreadText, ThreadText
-from agent_comms.registry.threads import NativeThread, Thread
+from agent_comms.registry.threads import (
+    ChosenModel,
+    ModelChoice,
+    NativeRuntimeRetirement,
+    NativeThread,
+    NextTurnConfiguration,
+    Thread,
+)
 from agent_comms.transcript.transcript_updates import TranscriptReplay
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from agent_comms.transport.runtime_requests import (
@@ -76,42 +106,8 @@ from agent_comms.transport.runtime_requests import (
     SubscribeRuntimeRequest,
 )
 from agent_comms.transport.runtime_server import RuntimeServer
-from collections.abc import AsyncIterator, Iterable
-from contextlib import aclosing, asynccontextmanager
-from acp.schema import (
-    ConfigOptionUpdate,
-    SessionConfigOptionBoolean,
-    SessionConfigOptionSelect,
-    SessionConfigSelectOption,
-    SetSessionConfigOptionResponse,
-)
-from agent_comms.execution.config_options import ConfigurationChanges
-from agent_comms.nominal.async_types import UnitTask
-from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.execution.agent_backend import ThreadSettingApplier
-from agent_comms.execution.config_option import (
-    CatalogConfigOption,
-    CatalogOffer,
-    InvalidConfigChoice,
-)
-from agent_comms.execution.controller import SessionUpdateSink
-from agent_comms.execution.native_arguments import SelectedModel
-from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_session_files import native_model_context_window
-from agent_comms.execution.pi_commands import SetThinkingLevel
-from agent_comms.execution.pi_counts import UnreportedCount
-from agent_comms.execution.pi_vocabulary import ThinkingLevel
-from agent_comms.execution.turn_inbox import UseSessionName, UseSettings
-from agent_comms.messaging.bus import Bus
-from agent_comms.messaging.watched import FileSource
-from agent_comms.registry.thread_model import CatalogSelection
-from agent_comms.registry.threads import (
-    ChosenModel,
-    ModelChoice,
-    NativeRuntimeRetirement,
-    NextTurnConfiguration,
-)
 from agent_comms.transport.tool_caller import HumanCaller
+
 
 class SessionConfigOptions(
     ThreadSettingApplier[ConfigOptions, SetThinkingLevel],

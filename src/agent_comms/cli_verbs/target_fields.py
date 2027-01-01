@@ -5,11 +5,15 @@ from dataclasses import dataclass, field, replace
 from typing import cast
 
 from pydantic import JsonValue
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.execution.config_option import CatalogConfigOption, CatalogOffer, ConfigCatalogSource
+from agent_comms.execution.config_option import (
+    CatalogConfigOption,
+    CatalogOffer,
+    ConfigCatalogSource,
+)
 from agent_comms.installer.model_listing import CatalogChoice
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_model import CatalogSelection
 
 
@@ -93,7 +97,7 @@ class ChoiceTargetField(TargetField):
                       selection: object) -> ChoiceTargetField:
         decoder = field_codec.compile_decoder(self.plan.annotation)
         options = (CatalogChoice(
-                       name=label, value=decoder.encode_editor(decoder.decode(value)))
+                       name=label, value=str(decoder.encode_editor(decoder.decode(value))))
                    for label, value in decoder.editor_choices())
         return replace(self, offer=CatalogOffer(tuple(options)))
 
@@ -119,7 +123,7 @@ class CatalogTargetField(ChoiceTargetField):
         return (self.catalog,)
 
     def editor_value(self, value: str | None) -> str:
-        return self.plan.value.encode_editor(self.plan.value.decode(value))
+        return str(self.plan.value.encode_editor(self.plan.value.decode(value)))
 
     def choice_value(self, value: object) -> str | None:
         return FieldCodec.decode(str | None, self.plan.value.decode_editor(value))

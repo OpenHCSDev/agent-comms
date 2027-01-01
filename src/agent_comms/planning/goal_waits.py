@@ -10,12 +10,19 @@ from sqlite3 import Connection
 from typing import Annotated, ClassVar, Protocol, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import WireValue
 
 from agent_comms.execution.input_key import BackgroundInputKey
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus_publication import Delivered
-from agent_comms.nominal.field_codec import GoalId, GoalWaitId, ThreadLookup, TurnId, WireValue
+from agent_comms.nominal.field_codec import (
+    GoalId,
+    GoalWaitId,
+    ThreadLookup,
+    TurnId,
+)
 from agent_comms.planning.goal_mutation import GoalWaitProjection
+
 
 class GoalWaitRecoverer(Protocol):
     def recover_replied_goal_wait(self, name: str) -> bool: ...

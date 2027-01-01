@@ -27,6 +27,8 @@ from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name, parse_wheel_filename
 from packaging.version import Version
 from pydantic import BaseModel, ConfigDict, Field, RootModel
+from python_introspect.nominal.field_codec import FieldCodec, GitCommitText, boundary_decoder
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.building_runtime import BuildingRuntime
@@ -41,12 +43,10 @@ from agent_comms.installer.runtime_record import (
     RecordedResolution,
     RuntimePackage,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GitCommitText, boundary_decoder
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms_hooks import ToolRefusedError
-from agent_comms.nominal.text_digest import TextDigest
 
 
 class RuntimeStackContract(ABC):

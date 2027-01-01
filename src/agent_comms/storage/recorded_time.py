@@ -9,9 +9,7 @@ from math import isfinite
 from typing import ClassVar, Never
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.nominal.json_schema import JsonNumber
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AcceptsNull,
     DisclosedRecord,
     FieldCodec,
@@ -19,6 +17,7 @@ from agent_comms.nominal.field_codec import (
     NullMember,
     boundary_decoder,
 )
+from python_introspect.nominal.json_schema import JsonNumber, JsonValue
 
 
 class Timestamped:
@@ -61,7 +60,7 @@ class NullableEventSeconds(AcceptsNull):
         return value.to_number(cls.units_per_second)
 
     @classmethod
-    def schema(cls) -> dict[str, object]:
+    def schema(cls) -> dict[str, JsonValue]:
         return FieldCodec.alternatives_schema("anyOf", [
             FieldCodec.value_schema(float), NullMember.schema(),
         ])

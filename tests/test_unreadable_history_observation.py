@@ -10,6 +10,7 @@ import pickle
 from dataclasses import dataclass
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.context_segments.wake_values import SelectedResponseSegment
 from agent_comms.coordination.errors import (
@@ -28,7 +29,6 @@ from agent_comms.execution.context_prior import UNREAD_CONTEXT
 from agent_comms.execution.context_store import ContextRequest
 from agent_comms.execution.turn_context import RecordedContextManifest
 from agent_comms.messaging.notification_reads import LiveNotificationRead
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
@@ -52,8 +52,8 @@ from agent_comms.ui_model.observation import (
 )
 from agent_comms.ui_model.observation_service import (
     LocalRouteObservation,
-    SidebarReadStage,
     SidebarReading,
+    SidebarReadStage,
 )
 from agent_comms.ui_model.status import OpenThreadStatus
 from agent_comms_hooks import ToolRefusedError

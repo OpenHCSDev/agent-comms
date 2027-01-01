@@ -14,10 +14,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, ValueDirective
 
 from agent_comms.errors import TodoError
 from agent_comms.execution.process_platform import ResidentMemory
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, MalformedRecord, ValueDirective
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.problem_number import ProblemNumber
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import GitCommandError

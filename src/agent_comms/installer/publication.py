@@ -12,10 +12,10 @@ from importlib.metadata import Distribution, distribution
 from pathlib import Path
 from typing import Annotated
 
-import agent_comms
 from nominal_refactor_advisor.runtime_layout import RuntimeLayout
+from python_introspect.nominal.field_codec import PathText
 
-from agent_comms.transport.connector_verbs import LOOPBACK, PORT
+import agent_comms
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.commands import InstallCommands
@@ -30,8 +30,8 @@ from agent_comms.installer.runtime_record import (
     RecordedResolution,
     RuntimePackage,
 )
-from agent_comms.nominal.field_codec import PathText
 from agent_comms.transport.connector_store import ConnectorStore
+from agent_comms.transport.connector_verbs import LOOPBACK, PORT
 
 
 @dataclass(frozen=True)

@@ -17,8 +17,7 @@ import json
 from collections.abc import Iterator, Mapping
 
 from nominal_refactor_advisor import audit
-
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 def inlined(schema: object, definitions: Mapping[str, object],

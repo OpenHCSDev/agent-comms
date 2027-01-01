@@ -5,9 +5,6 @@ consumers neither inspect JSON fields nor rediscover what kind of item it is.
 """
 from __future__ import annotations
 
-from agent_comms.execution.import_sink import ImportSink
-from agent_comms.execution.imported_messages import ImportedRequest
-
 import json
 import time
 from abc import ABC, abstractmethod
@@ -25,11 +22,16 @@ from pydantic import (
     ValidateAs,
     field_validator,
 )
+from python_introspect.nominal.field_codec import FieldCodec, boundary_decoder
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire
-from agent_comms.cli_bridges.harness_questions import AsksPerson, HarnessQuestions, IgnoredQuestions, OnceOrReject
-from agent_comms.execution.questions import ChoiceField, FormField, FormQuestion, Question, TextField
 from agent_comms.cli_bridges.harness_delivery_states import ObservedBridgeInput, SentInputMonitor
+from agent_comms.cli_bridges.harness_questions import (
+    AsksPerson,
+    HarnessQuestions,
+    IgnoredQuestions,
+    OnceOrReject,
+)
 from agent_comms.cli_bridges.runtime_updates import (
     AppendDraftItem,
     CompletedItem,
@@ -51,7 +53,16 @@ from agent_comms.cli_bridges.shared import BridgeInputObserved
 from agent_comms.cli_bridges.tool_calls import DecodedToolCall, ToolCall
 from agent_comms.cli_bridges.usage_reading import RateLimits
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
+from agent_comms.execution.import_sink import ImportSink
+from agent_comms.execution.imported_messages import ImportedRequest
 from agent_comms.execution.provider_records import CodelessProviderDiagnosticError
+from agent_comms.execution.questions import (
+    ChoiceField,
+    FormField,
+    FormQuestion,
+    Question,
+    TextField,
+)
 from agent_comms.execution.tool_results import NoToolDiff, ToolDiff
 from agent_comms.execution.turn_context import ContextSegment, RetainedInstructions, SegmentManifest
 from agent_comms.execution.turn_item import NamedSourceTurn, NativeItemId, NativeTurnId
@@ -61,12 +72,7 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
     TurnPhase,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MessageId,
-    ToolCallId,
-    boundary_decoder,
-)
+from agent_comms.nominal.field_codec import MessageId, ToolCallId
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
 from agent_comms.transcript.external_transcript_rows import EarlierPage, NoEarlierPage
 from agent_comms.transcript.transcript_events import (

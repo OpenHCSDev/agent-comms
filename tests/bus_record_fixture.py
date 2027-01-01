@@ -13,9 +13,9 @@ from agent_comms.coordination.response_acknowledgement import (
     canonical_publication_key,
     public_envelope_digest,
 )
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_runtime import RestoredRuntime
 from agent_comms.execution.native_arguments import NativeArguments
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.audience_manifest import freeze_audience
 from agent_comms.messaging.bus import PrivateRecord
 from agent_comms.messaging.bus_publication import Delivered, KeyedPublication
@@ -23,7 +23,12 @@ from agent_comms.messaging.envelope_claim_transitions import UnscopedClaims
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.messages import ClaimMessage, ConversationRole, InfoKind, Message
 from agent_comms.messaging.wake import OrdinaryControl, resolve_wake_cohort
-from agent_comms.nominal.field_codec import ClaimId, InputId, RootId, ThreadLookup
+from agent_comms.nominal.field_codec import (
+    ClaimId,
+    InputId,
+    RootId,
+    ThreadLookup,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 

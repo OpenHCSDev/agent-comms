@@ -16,12 +16,14 @@ import json
 import math
 import time
 from collections.abc import AsyncIterator, Iterable, Iterator
-from datetime import datetime
 from contextlib import aclosing
 from dataclasses import dataclass, field
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import BinaryIO, ClassVar
+
+from python_introspect.nominal.field_codec import TimestampText
 
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorRoute
 from agent_comms.cli_bridges.claude_protocol import (
@@ -48,7 +50,6 @@ from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_reference import BridgeBeginning
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.watched import ChangeSignal, Watched
-from agent_comms.nominal.field_codec import TimestampText
 from agent_comms.registry.thread_status import HeartbeatThreadStatus
 from agent_comms.storage.native_changes import (
     ChangeSource,

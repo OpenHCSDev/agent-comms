@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.lifecycle_capability import Complete
 
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict
@@ -28,7 +29,6 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.lifecycle_capability import Complete
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.transport.native_tools import NativeToolDeclaration

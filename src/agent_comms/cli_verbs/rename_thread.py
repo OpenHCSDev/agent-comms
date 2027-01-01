@@ -3,11 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Protocol, Self, cast
 
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_verbs.cli_command import ConfigurationCommand, NamedTargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ThreadRenamedResult
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.messaging.channel_targets import SurroundingChannel
-from agent_comms.nominal.field_codec import Argument
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.thread_management import ThreadManagement
 from agent_comms.registry.thread_status import ThreadStatus

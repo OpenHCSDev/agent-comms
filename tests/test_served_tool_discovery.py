@@ -70,7 +70,7 @@ sys.meta_path.insert(0, BlockPackaging())
 
 from agent_comms.messaging.bus_read import BusRead, UiRead
 from agent_comms.messaging.notification_reads import LiveNotificationRead, NotificationRead
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.request import ReadRequest, ToolRequest
 from agent_comms.transport.tool_request import ReadTool
 from agent_comms.transport.tools.sidebar import CommsRegistrySliceTool

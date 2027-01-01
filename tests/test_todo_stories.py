@@ -1,5 +1,4 @@
 """History is durable, append-only, and never decoded for a board read."""
-from conftest import team_on_root
 import sqlite3
 import sys
 import time
@@ -7,9 +6,9 @@ from dataclasses import replace
 
 import pytest
 from cutover.carry_todo_stories import INLINE_FIELDS, TodoStories
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.nominal.field_codec import (
-    FieldCodec,
     GoalId,
     MessageId,
     OrderId,
@@ -18,13 +17,13 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.order_story import StoryEvent
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
-    LeaveRequestTodo,
     AcceptedVerdict,
     Assignment,
     CheckedProblemOrder,
     DroppedVerdict,
     EditSendBackVerdict,
     FailedCheckStrike,
+    LeaveRequestTodo,
     OrderMessage,
     PeerAcceptedVerdict,
     ReleaseTodo,
@@ -52,6 +51,7 @@ from agent_comms.storage.recorded_time import RecordedEventTime, UnrecordedEvent
 from agent_comms.team.order import Team
 from agent_comms.transport.tool_caller import NoThreadCaller
 from agent_comms.transport.tools.order_commands import CommsTodoListTool
+from conftest import team_on_root
 from test_todos import order
 
 

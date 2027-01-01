@@ -3,12 +3,12 @@ import asyncio
 import hashlib
 import json
 import os
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 
 from agent_comms.child_process import BoundedRun, ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 def digest(path):
@@ -47,6 +47,7 @@ assert read_authority['native_package'] == p['native_READ']['package']
 assert read_authority['native_manifest'] == p['native_READ']['manifest']
 assert read_authority['native_tree'] == p['native_READ']['tree']
 from agent_comms.native_package import verify_native_package
+
 verify_native_package(Path(read_authority['native_package']))
 os.umask(0o077)
 environment = dict(os.environ)

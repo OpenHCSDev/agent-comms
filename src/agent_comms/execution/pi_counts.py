@@ -7,14 +7,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar
 
-from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.context_reading import (
-    ContextReading,
-    ContextUsage,
-    UnmeasuredContext,
-    UnsizedContextUsage,
-)
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AcceptsNull,
     ExternalField,
     ExternalJsonShape,
@@ -23,6 +16,14 @@ from agent_comms.nominal.field_codec import (
     PresentMember,
     WireValue,
     boundary_decoder,
+)
+
+from agent_comms.execution.agent_event import AgentEvent
+from agent_comms.execution.context_reading import (
+    ContextReading,
+    ContextUsage,
+    UnmeasuredContext,
+    UnsizedContextUsage,
 )
 
 

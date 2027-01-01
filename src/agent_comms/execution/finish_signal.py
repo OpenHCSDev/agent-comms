@@ -4,7 +4,7 @@ import asyncio
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from agent_comms.nominal.field_codec import boundary_decoder
+from python_introspect.nominal.field_codec import boundary_decoder
 
 
 class FinishSignal(ABC):

@@ -7,8 +7,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Self
 
+from python_introspect.nominal.field_codec import DisclosedRecord, DisclosureIdentity
+
 from agent_comms.installer.build_identity import InstalledBuild
-from agent_comms.nominal.field_codec import DisclosedRecord, DisclosureIdentity, OrderId
+from agent_comms.nominal.field_codec import OrderId
 from agent_comms.storage.recorded_time import EventTime
 from agent_comms.transport.tool_result import ToolResult
 

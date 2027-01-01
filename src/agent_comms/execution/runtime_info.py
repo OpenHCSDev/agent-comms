@@ -8,19 +8,19 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.cli_turn import CliTurn, InterruptibleCliTurn, NoCliTurn
-from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext
-from agent_comms.execution.pi_counts import PiCount, UnreportedCount
-from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     SingleFieldValue,
     WireName,
     WireOmitDefault,
     WireRequired,
 )
+
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.cli_turn import CliTurn, InterruptibleCliTurn, NoCliTurn
+from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
+from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.thread_owned_state import RenamesThreadState

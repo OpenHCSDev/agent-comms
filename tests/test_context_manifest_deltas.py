@@ -11,10 +11,12 @@ from pathlib import Path
 from typing import get_type_hints
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.context_segments.native_messages import TranscriptSegment
-from agent_comms.execution.context_prior import UNREAD_CONTEXT, ContextStoreIdentity
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.context_prior import UNREAD_CONTEXT, ContextStoreIdentity
+from agent_comms.execution.context_provenance import JournalProvenance, NativeProvenance
 from agent_comms.execution.context_store import (
     CapturedContext,
     ContextEntry,
@@ -32,7 +34,6 @@ from agent_comms.execution.native_turn_context import (
     SentSegment,
 )
 from agent_comms.execution.pi_rpc import PiRpcChannel
-from agent_comms.execution.context_provenance import JournalProvenance, NativeProvenance
 from agent_comms.execution.turn_context import (
     ContextManifest,
     ContextRecording,
@@ -47,7 +48,7 @@ from agent_comms.execution.turn_context import (
 )
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.installer.practice import PracticeCopy
-from agent_comms.nominal.field_codec import ContextStoreId, FieldCodec, TurnId
+from agent_comms.nominal.field_codec import ContextStoreId, TurnId
 from agent_comms.registry.thread_identity import ReportedTools, TurnIdentity
 from agent_comms.storage.typed_table import RowNotFoundError, SQLitePageSize
 from bus_record_fixture import context_comms

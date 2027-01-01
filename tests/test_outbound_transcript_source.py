@@ -5,6 +5,7 @@ import sys
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.coordination.assignment_states import DeferredAssignment
@@ -37,14 +38,14 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.messaging.routing import MessageRoute, TurnRouting
 from agent_comms.messaging.sent_message import PublishedSentMessage
-from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import StoppedDrainDiagnostic
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transcript.transcript_events import SentTranscript, ToolEndTranscript
-from agent_comms.transcript.transcripts import TranscriptRead, TranscriptSourceWindow
 from agent_comms.transcript.transcript_wire import TranscriptPage
+from agent_comms.transcript.transcripts import TranscriptRead, TranscriptSourceWindow
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_invocation import invoke_tool
 from conftest import accept_initial, publish_initial

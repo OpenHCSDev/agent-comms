@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.nominal.field_codec import TaggedRecordMember
+from python_introspect.nominal.field_codec import TaggedRecordMember
+
 from agent_comms.storage.file_append import AppendedBytes
 from agent_comms.team.team_hud import TeamBoardCut
 from agent_comms.team.team_hud_records import TeammateDetail
 from agent_comms.transport.background_runs import BackgroundRun, BackgroundRunStore
 from agent_comms.ui_model.observation import (
-    InterestRequest, ObservationRequest, Observed, ReadAnswered,
+    InterestRequest,
+    ObservationRequest,
+    Observed,
+    ReadAnswered,
 )
 
 

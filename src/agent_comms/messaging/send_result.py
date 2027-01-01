@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-
 from abc import abstractmethod
 from dataclasses import dataclass
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.messaging.message_send_reads import CommittedMessageRead
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.field_codec import FieldCodec, MessageId
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 

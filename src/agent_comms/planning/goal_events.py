@@ -6,8 +6,9 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from python_introspect.nominal.field_codec import NullMember
+
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.nominal.field_codec import NullMember
 from agent_comms.planning.goal_presentation import GoalPublicationSnapshot, GoalSnapshot
 
 

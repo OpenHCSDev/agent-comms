@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 import threading
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,9 +11,10 @@ from uuid import uuid4
 
 import pytest
 from acp.schema import TextContentBlock
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.execution.acp import CommsClient
 from agent_comms.comms import wire
+from agent_comms.execution.acp import CommsClient
 from agent_comms.execution.acp_extension import (
     CompactionChangedUpdate,
     CompactionCommittedUpdate,
@@ -26,8 +28,7 @@ from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_vocabulary import ManualCompactionReason
 from agent_comms.execution.queued_input import InitialInput
-from dataclasses import replace
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
+from agent_comms.nominal.field_codec import AcpSessionId, InputId
 from agent_comms.registry.thread_catalog import ThreadCatalog
 from agent_comms.registry.thread_text import ThreadText
 from agent_comms.registry.threads import NativeThread

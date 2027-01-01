@@ -4,15 +4,16 @@ import dataclasses
 from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument, TargetBound
+
 from agent_comms.cli_support.command_mixins import ExactTagCliCommand
 from agent_comms.cli_verbs.cli_command import MultiTargetActionCommand
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.messaging.tag_edits import (
     KeepThreadsTagDisposition,
     TagChangeResult,
     TagDisposition,
 )
-from agent_comms.nominal.field_codec import Argument, TargetBound
 
 
 @dataclass(frozen=True, kw_only=True)

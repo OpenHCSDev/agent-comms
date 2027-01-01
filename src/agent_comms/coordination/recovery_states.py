@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Unresolved
+
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
-from agent_comms.nominal.lifecycle_capability import LifecycleCapability, Unresolved
 
 
 @dataclass(frozen=True)

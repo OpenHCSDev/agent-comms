@@ -13,6 +13,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.lifecycle_capability import Executing
 
 from agent_comms.cli_bridges.cli_protocol import CoreError
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
@@ -21,8 +23,8 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.execution.backend import TurnSession
-from agent_comms.execution.native_pi import SessionLaunchSource
 from agent_comms.execution.coding_child import CodingChild, CodingChildMode
+from agent_comms.execution.native_pi import SessionLaunchSource
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.pi_payloads import PiToolResult, StorageDenialToolDetails
 from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
@@ -34,8 +36,7 @@ from agent_comms.execution.selected.tool_broker import consume_selected_slot, ve
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.execution.turn_input_source import TurnInputSource
 from agent_comms.messaging.envelope_claim_transitions import ClaimOwner, FileClaimPath, WakeClaim
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec, InputId, MalformedRecord
-from agent_comms.nominal.lifecycle_capability import Executing
+from agent_comms.nominal.field_codec import ClaimId, InputId
 from agent_comms.planning.goal_waits import GoalWait
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.projects.storage_projection import StorageProjectionReadings
@@ -43,8 +44,8 @@ from agent_comms.registry.thread_identity import OfferedTools
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.storage_room import NoRoomNeeded, RoomReservation
 from agent_comms.team.pi_rule_gate import PiRuleGate
-from agent_comms.transport.native_tool_call import CodingCall, ToolNotExecuting
 from agent_comms.transport.native_owner_request import AuthenticatedOwnerRequest
+from agent_comms.transport.native_tool_call import CodingCall, ToolNotExecuting
 from agent_comms.transport.native_tool_transport import (
     GatedToolTransport,
     ToolListener,

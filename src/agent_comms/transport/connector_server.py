@@ -7,16 +7,22 @@ import html
 import ipaddress
 import json
 import logging
-import secrets
-import socket
-import time
 import multiprocessing
 import os
+import secrets
 import signal
+import socket
 import threading
-from abc import abstractmethod
+import time
+from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Iterator, Mapping
-from contextlib import asynccontextmanager, contextmanager, suppress
+from contextlib import (
+    AbstractAsyncContextManager,
+    asynccontextmanager,
+    contextmanager,
+    nullcontext,
+    suppress,
+)
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from multiprocessing import forkserver, util
@@ -30,6 +36,8 @@ from aiohttp.client_exceptions import ClientConnectionResetError
 from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractResource, ResourceRoute, SystemRoute
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+from python_introspect.nominal.async_types import UnitTask
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from yarl import URL
 
 from agent_comms.cli_bridges.claude_transcript import WATCH_REPLACED
@@ -48,8 +56,7 @@ from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
 from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.messaging.messages import QuestionKind
-from agent_comms.nominal.async_types import UnitTask
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, UiGrantId
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.service_sender import ServiceSender
 from agent_comms.storage.locked_store import DocumentChange
@@ -95,8 +102,7 @@ from agent_comms.ui_model.observation_wire import (
     RelayConnection,
     relay_frames,
 )
-from abc import ABC
-from contextlib import AbstractAsyncContextManager, nullcontext
+
 
 class RouteBound(ABC):
     """Whether a route staying open this long is a defect or its job.

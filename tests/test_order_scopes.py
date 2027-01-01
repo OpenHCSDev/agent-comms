@@ -4,10 +4,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.cli_verbs.check_root import CheckRoot
 from agent_comms.errors import MissingSourceLine
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.planning.order_checks import OrderCheck
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction

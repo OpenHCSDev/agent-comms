@@ -11,23 +11,22 @@ from functools import partial
 from itertools import groupby
 from pathlib import Path
 
+from python_introspect.nominal.text_digest import TextDigest
+
 import agent_comms.execution.input_attempt as input_attempt
 import agent_comms.execution.input_disposition as input_disposition
 import agent_comms.registry.registry_store as registry_store
-from agent_comms.execution.context_provenance import Provenance
-from agent_comms.messaging.message_files import Carried, CarriesNothing
-from agent_comms.nominal.text_digest import TextDigest
-from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
 from agent_comms.coordination.tables.publications import PublicationIntents
 from agent_comms.errors import (
     RelationViolationError,
     UnregisteredThreadError,
 )
+from agent_comms.execution.context_provenance import Provenance
+from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.audience_manifest import freeze_audience
 from agent_comms.messaging.bus import Bus, BusSnapshot, ClaimRecord, PrivateRecord
-from agent_comms.messaging.message_reads import RecordBuilder
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget
 from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.envelope_claim_transitions import (
@@ -40,6 +39,8 @@ from agent_comms.messaging.envelope_claim_transitions import (
 )
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.initial_origin import InitialOrigin
+from agent_comms.messaging.message_files import Carried, CarriesNothing
+from agent_comms.messaging.message_reads import RecordBuilder
 from agent_comms.messaging.messages import BusRecord, ClaimNoticeKind, Message
 from agent_comms.messaging.wake import OrdinaryControl, resolve_wake_cohort
 from agent_comms.nominal.field_codec import ClaimId

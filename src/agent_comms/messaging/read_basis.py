@@ -18,6 +18,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, NoReturn, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MemberUnion,
+    NullMember,
+    PathText,
+    SingleFieldValue,
+    SubclassUnion,
+    TaggedRecordMember,
+    TaggedUnion,
+)
 
 from agent_comms.coordination.errors import DMPaintedBoundChanged, DMScopeChanged
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
@@ -33,22 +43,12 @@ from agent_comms.messaging.messages import Message, MessageKind
 from agent_comms.messaging.notification_evidence import AllOutcomes, DisplayOutcomes, OutcomeViewer
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    NullMember,
-    PathText,
-    SingleFieldValue,
-    SubclassUnion,
-    TaggedRecordMember,
-    TaggedUnion,
-)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.presence_reads import TaggedThreadSource
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.user_thread_lookup import UserThreadLookup
 from agent_comms.storage.file_observation import FileObservation, MissingFile
-from agent_comms.nominal.field_codec import MemberUnion
 
 if TYPE_CHECKING:
     from agent_comms.messaging.bus import Bus, BusReader, BusSnapshot
@@ -60,9 +60,9 @@ if TYPE_CHECKING:
     from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
     from agent_comms.messaging.read_selection import CapturedSelection
     from agent_comms.presentation import BusPresentation
-    from agent_comms.registry.registry_privacy import RegistryPrivacy
     from agent_comms.registry.registration import Registration
     from agent_comms.registry.registry_document import RegistrySnapshot
+    from agent_comms.registry.registry_privacy import RegistryPrivacy
     from agent_comms.registry.registry_provenance import RegistryProvenance
     from agent_comms.registry.threads import Thread
 

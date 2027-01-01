@@ -28,29 +28,29 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from metaclass_registry.core import REPLACES_REGISTERED_ATTRIBUTE
 from metaclass_registry.declared_family import DeclaredFamily, FamilyMember
 from metaclass_registry.discovery import import_module_preserving_root_logging
+from python_introspect.nominal.served_declaration import ServesDeclaration
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.input_root_authority import TranscriptHistorySource
-from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.process_platform import ProcessState
-from agent_comms.execution.turn_terminal import TurnOutcome
-from agent_comms_hooks import ToolRefusedError
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.history_view import OwnHistory
+from agent_comms.execution.input_root_authority import TranscriptHistorySource
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import CompactionCap, ModelProvider
+from agent_comms.execution.native_input_proof import NativeContextProof
+from agent_comms.execution.pi_counts import PiCount
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.session_revision import NoSessionObservation, SessionObservation
+from agent_comms.execution.turn_terminal import TurnOutcome
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
-from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ThreadIncarnation,
 )
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.transport.tool_result import DeclaredReply
-from agent_comms.execution.native_input_proof import NativeContextProof
+from agent_comms_hooks import ToolRefusedError
 
 if TYPE_CHECKING:
     from agent_comms.execution.owned_turn import TurnDelivery

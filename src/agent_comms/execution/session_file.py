@@ -7,16 +7,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.agent_backend import AgentBackend, RuntimeLocation
-from agent_comms.execution.unstarted_runtime import UnstartedRuntime
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NullMember,
     PathText,
     RecordMember,
     SubclassUnion,
     WireTransient,
 )
+
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.agent_backend import AgentBackend, RuntimeLocation
+from agent_comms.execution.unstarted_runtime import UnstartedRuntime
+
 
 class SessionFile(SubclassUnion, affix="SessionFile"):
     """A registry transcript location, or no saved transcript yet."""

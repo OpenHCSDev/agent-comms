@@ -1,31 +1,50 @@
 """Consolidated execution behavioral regression suite (5 modules, 23 tests)."""
 
+import asyncio
+import os
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from types import SimpleNamespace
+
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.comms import wire
+from agent_comms.coordination.assignment_states import DeferredAssignment, FullPendingAssignment
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.errors import IdentityConflict
+from agent_comms.errors import RelationViolationError
 from agent_comms.execution.channel_coding_tools import OrdinaryGoalRule
+from agent_comms.execution.input_disposition import InputDispositionRow, InputDispositions
+from agent_comms.execution.input_drain import (
+    DrainedSession,
+    DrainOwed,
+    InboxSettled,
+    InputDrain,
+    NoPrivateObservation,
+)
+from agent_comms.execution.input_key import BusInputKey
+from agent_comms.execution.native_arguments import SelectedModel
+from agent_comms.execution.pi_counts import UnreportedCount
+from agent_comms.execution.pi_native_backend import NativeSessionPreparation
 from agent_comms.execution.pi_payloads import ProvidedToolResult
+from agent_comms.execution.pi_vocabulary import OffThinkingLevel
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.selected.source_batch import SelectedSource, SelectedSourceBatch
+from agent_comms.execution.transcript_sources import ExternalTranscript
+from agent_comms.execution.turn_failure import (
+    ModelRequestFailed,
+    NativePiTerminalFailure,
+    ProviderBurstLimited,
+    QueuedInputMissing,
+    RetryableModelRequestFailure,
+)
 from agent_comms.execution.turn_goal_permission import (
     OwnerGoalPermission,
     TurnGoalPermission,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
-from agent_comms.planning.goal_states import (
-    BlockedGoal,
-    CompletedGoal,
-    PausedGoal,
-)
-from agent_comms.planning.goals import (
-    Goal,
-    NoGoal,
-    ProblemGoalOrder,
-)
-from agent_comms.transport.native_tools import CoordinationCall, ReadTool
-from agent_comms.transport.tool_declaration import SelectedToolDenied
-from agent_comms.transport.tools.goals import GoalSet
-from agent_comms.execution.pi_counts import UnreportedCount
-from agent_comms.execution.pi_native_backend import NativeSessionPreparation
-from agent_comms.execution.pi_vocabulary import OffThinkingLevel
-from agent_comms.execution.turn_failure import QueuedInputMissing
 from agent_comms.execution.turn_inbox import (
     ClearQueuedInputs,
     FollowUpInputPolicy,
@@ -38,31 +57,29 @@ from agent_comms.execution.turn_inbox import (
     UseSettings,
 )
 from agent_comms.execution.turn_inputs import InputForwarding
-from agent_comms.nominal.field_codec import InputId
-from agent_comms.registry.thread_model import UndeclaredModel
-from native_response_fixture import native_response_session
-import os
-from agent_comms.comms import wire
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_lease import (
     FinishedTurnFence,
     NoFinishedTurn,
     NoTurn,
     NoTurnLease,
 )
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from agent_comms.messaging.messages import InfoKind, Message
+from agent_comms.nominal.field_codec import AcpSessionId, AssignmentId, GoalId, InputId, TurnId
+from agent_comms.planning.goal_states import (
+    BlockedGoal,
+    CompletedGoal,
+    PausedGoal,
+)
+from agent_comms.planning.goals import (
+    Goal,
+    NoGoal,
+    ProblemGoalOrder,
+)
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread, Thread
-import sqlite3
-from concurrent.futures import ThreadPoolExecutor
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.input_disposition import InputDispositionRow, InputDispositions
-from agent_comms.execution.input_key import BusInputKey
-from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.registry.owner_release import OwnerReleaseStore
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.registry.thread_model import UndeclaredModel
+from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.maintenance_barrier import MaintenanceNotHeldError
 from agent_comms.storage.typed_table import (
     FiledSchema,
@@ -71,30 +88,12 @@ from agent_comms.storage.typed_table import (
     TableSchema,
     UnfiledSchema,
 )
-from conftest import maintenance_held
-import asyncio
-from types import SimpleNamespace
-from agent_comms.coordination.assignment_states import DeferredAssignment, FullPendingAssignment
-from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.execution.input_drain import (
-    DrainedSession,
-    DrainOwed,
-    InboxSettled,
-    InputDrain,
-    NoPrivateObservation,
-)
-from agent_comms.execution.native_arguments import SelectedModel
-from agent_comms.execution.selected.source_batch import SelectedSource, SelectedSourceBatch
-from agent_comms.execution.turn_failure import (
-    ModelRequestFailed,
-    NativePiTerminalFailure,
-    ProviderBurstLimited,
-    RetryableModelRequestFailure,
-)
-from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import AcpSessionId, AssignmentId
+from agent_comms.transport.native_tools import CoordinationCall, ReadTool
+from agent_comms.transport.tool_declaration import SelectedToolDenied
+from agent_comms.transport.tools.goals import GoalSet
 from agent_comms.waking.wake_policy import FullWake
-
+from conftest import maintenance_held
+from native_response_fixture import native_response_session
 
 # --- test_turn_goal_permission.py ---
 

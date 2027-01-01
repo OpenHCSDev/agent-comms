@@ -15,21 +15,15 @@ from abc import abstractmethod
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import ClassVar, get_args, get_origin
 
 from metaclass_registry.declared_family import DeclaredFamily
-from nominal_refactor_advisor import audit
-from nominal_refactor_advisor.ast_tools import ParsedModule
-from nominal_refactor_advisor.audit.findings import GodFunction
-from nominal_refactor_advisor.audit.source_measures import ForeignAbsenceProbe
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.phase_evidence_ast import (
-    Census,
     Declaration,
     ErasedBody,
-    MainModule,
     NamedFunctions,
     QualifiedName,
     classes_of,
@@ -45,21 +39,6 @@ from agent_comms.planning.phase_evidence_declarations import (
     PlanReadingContract,
 )
 from agent_comms.projects.repo import Repo
-
-
-@dataclass(frozen=True)
-class NominalCensus(Census):
-    def god_function(self, module: MainModule,
-                     function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-        parsed = ParsedModule(path=Path(module.file_path), module_name=module.file_path,
-                              module=module.module, source=module.source)
-        return any(GodFunction.from_node(function, parsed))
-
-    def absence_probes(self, node: ast.AST) -> int:
-        return ForeignAbsenceProbe.occurrences(node)
-
-    def audit_package(self) -> Path:
-        return Path(audit.__path__[0])
 
 
 @dataclass(frozen=True)
@@ -121,7 +100,6 @@ class PathsAbsent(MainEvidence):
 class PatternEvidence(MainEvidence):
     """A ``git grep -E`` count on main, judged by the member."""
 
-    declaration_modules: ClassVar[set[str]] = set()
     pattern: str
     paths: tuple[str, ...] = ("src",)
 

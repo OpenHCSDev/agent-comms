@@ -3,9 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_verbs.cli_result import RegisteredResult
-from agent_comms.nominal.field_codec import Argument
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.registry.thread_text import SubagentRole
 
 

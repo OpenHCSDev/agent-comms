@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import AbsolutePathText, Argument, PathText
+
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.comms import (
     Comms,
@@ -14,7 +16,6 @@ from agent_comms.comms import (
 )
 from agent_comms.installer.harness_install import Harness
 from agent_comms.installer.interpreter_operation import TargetProbe
-from agent_comms.nominal.field_codec import AbsolutePathText, Argument, PathText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import TeamProject
 from agent_comms.registry.threads import ExternalThread

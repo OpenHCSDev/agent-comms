@@ -14,12 +14,14 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Final
 
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.messaging.channel_targets import exact_stored_target
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.messages import BusCapability, CarriesEnvelope, Message
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ThreadLookup
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import ThreadLookup
 
 AUDIENCE_VERSION: Final = 1
 

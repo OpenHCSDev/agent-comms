@@ -3,11 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Self
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_support.command_mixins import ExactTagCliCommand
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import TagRenamedResult
-from agent_comms.nominal.field_codec import Argument
+from agent_comms.cli_verbs.cli_verb import CliBus
 
 
 @dataclass(frozen=True, kw_only=True)

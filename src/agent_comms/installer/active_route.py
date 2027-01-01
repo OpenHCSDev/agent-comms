@@ -18,12 +18,13 @@ from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, PathText
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, PathText, ScratchName
+from agent_comms.nominal.field_codec import ScratchName
 from agent_comms.storage.file_observation import (
     DocumentBytes,
     FileRevision,
@@ -43,6 +44,7 @@ from agent_comms.storage.store_files import (
     FileTransactions,
     StoreLockContention,
 )
+
 
 @dataclass(frozen=True, slots=True)
 class ActiveRouteFile(FileTransactions, DependentSingleFileStore):

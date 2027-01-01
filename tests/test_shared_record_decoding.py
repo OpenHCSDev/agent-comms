@@ -5,8 +5,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 import pytest
-
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     FrozenRecordMember,
     MalformedRecord,

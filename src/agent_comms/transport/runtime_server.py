@@ -21,13 +21,13 @@ from functools import partial
 from typing import Any, Self
 
 from pydantic import BaseModel
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.served_declaration import ServesDeclaration
 
 from agent_comms.comms import Comms
-from agent_comms.transport import serving
-from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import IdentityConflict, Refused
+from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
-from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.execution.controller import (
     UNBOUND_CONTROLLER,
     Controller,
@@ -45,12 +45,13 @@ from agent_comms.execution.owner_protocol import (
 )
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.session_reads import SessionConfigurationSource
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
-from agent_comms.nominal.served_declaration import ServesDeclaration
+from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.planning.command import Command
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.private_path import PrivateSocketRole
+from agent_comms.transport import serving
 from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.runtime_request import (

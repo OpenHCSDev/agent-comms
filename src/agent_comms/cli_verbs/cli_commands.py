@@ -8,15 +8,13 @@ import shlex
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import Argument, boundary_decoder
+
 from agent_comms.cli_verbs.cli_result import CliResult, TargetEditRecord
 from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevelField
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import (
-    Argument,
-    boundary_decoder,
-)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.thread_results import NamedChangeResult

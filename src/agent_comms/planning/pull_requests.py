@@ -12,9 +12,9 @@ from typing import (
 )
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.errors import TodoError
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.change_report import FetchedRevision
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import PageInfo, WorkBranches

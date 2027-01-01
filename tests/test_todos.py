@@ -1,7 +1,6 @@
 """Todo creation and assignment retain exact owners, revisions and request links."""
 
 from __future__ import annotations
-from conftest import team_on_root
 
 import argparse
 import asyncio
@@ -20,17 +19,18 @@ from pathlib import Path
 from types import MappingProxyType
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.errors import TodoError
+from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.runtime_record import CorePackage, TextualPackage, ToadPackage
 from agent_comms.messaging.bus import Bus
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId
+from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.goal_actions import ClearGoalAction, SetGoalAction
 from agent_comms.planning.goals import GoalChangedError, NoGoal, ProblemGoalOrder
 from agent_comms.planning.order_checks import OrderCheck
@@ -98,7 +98,7 @@ from agent_comms.team.standing_rules import OwedAnswer, StandingRule
 from agent_comms.team.team_heartbeat import TeamHeartbeat
 from agent_comms.transcript.transcript_events import AssistantTranscript
 from agent_comms.ui_model.teammate_state import AwaitingTeam
-from conftest import team_as
+from conftest import team_as, team_on_root
 from source_revision_fixture import SourceRepository
 
 pytest_plugins = ("test_holder_standing_rules", "test_unowned_checkout_work", "test_proof_build", "github_fixture")

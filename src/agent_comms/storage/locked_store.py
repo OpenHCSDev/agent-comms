@@ -27,6 +27,8 @@ from weakref import finalize
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, PathText
+from python_introspect.nominal.text_digest import TextDigest
 
 import agent_comms
 from agent_comms.coordination.errors import (
@@ -36,8 +38,6 @@ from agent_comms.coordination.errors import (
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.publication_measurements import TransactionWait
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, PathText
-from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.storage.file_observation import (
     DocumentBytes,
     FileObservation,

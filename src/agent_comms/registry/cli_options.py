@@ -7,7 +7,7 @@ import json
 from collections.abc import Sequence
 from typing import ClassVar, Self
 
-from agent_comms.nominal.field_codec import DisclosedRecord, FieldCodec
+from python_introspect.nominal.field_codec import DisclosedRecord, FieldCodec
 
 
 class JsonFlagRecord(DisclosedRecord):

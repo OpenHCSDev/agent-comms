@@ -4,14 +4,10 @@ import time
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.errors import TodoError
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    GoalId,
-    OrderId,
-    ToolCallId,
-)
+from agent_comms.nominal.field_codec import GoalId, OrderId, ToolCallId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.goals import ProblemGoalOrder
 from agent_comms.planning.order_words import StrikeReason, VerdictReason

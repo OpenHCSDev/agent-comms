@@ -6,7 +6,18 @@ from abc import abstractmethod
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar
 
-from agent_comms.coordination.errors import IdentityConflict, CoordinationError
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import (
+    Active,
+    Complete,
+    Deferred,
+    Failed,
+    Pending,
+    Terminal,
+)
+
+from agent_comms.coordination.errors import CoordinationError, IdentityConflict
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
@@ -20,16 +31,7 @@ from agent_comms.messaging.notification_progress import (
     PendingProgress,
     UnrecordedProgress,
 )
-from agent_comms.nominal.field_codec import AssignmentId, FieldCodec, ThreadLookup
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import (
-    Active,
-    Complete,
-    Deferred,
-    Failed,
-    Pending,
-    Terminal,
-)
+from agent_comms.nominal.field_codec import AssignmentId, ThreadLookup
 from agent_comms.registry.recipient_activity import RecipientActivity
 from agent_comms.storage.typed_table import sql_literal
 from agent_comms.waking.source_proof_requirement import (

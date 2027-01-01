@@ -1,7 +1,6 @@
 """Restart success includes the connector's actual served read, not only its interpreter."""
 
 from __future__ import annotations
-from conftest import copy_committed_tree
 
 import asyncio
 import os
@@ -15,15 +14,14 @@ from pathlib import Path
 
 import pytest
 from aiohttp import ClientSession, web
+from python_introspect.nominal.field_codec import Id128, RecordProblems
 
 from agent_comms.comms import client_wire
-from agent_comms.installer.upgrade_phases import Stack
-from agent_comms.transport.connector import ConnectorVerb, SystemdSite
 from agent_comms.execution.child_process import (
     NoResidentManager,
+    RelationViolationError,
     ResidentManager,
     SystemdUserManager,
-    RelationViolationError,
 )
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -41,18 +39,20 @@ from agent_comms.installer.active_route import (
     ActiveRoute,
     active_route_path,
 )
-from agent_comms.installer.route_publication import ActiveRoutePublisher, route_new_bus
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.harness_install import CodexHarness
 from agent_comms.installer.logs import InstallUnit
+from agent_comms.installer.route_publication import ActiveRoutePublisher, route_new_bus
+from agent_comms.installer.upgrade_phases import Stack
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import Id128, RecordProblems
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import DocumentChange
+from agent_comms.transport.connector import ConnectorVerb, SystemdSite
 from agent_comms.transport.connector_store import ConnectorStore
+from conftest import copy_committed_tree
 from connector_readiness import ConnectorReadiness
 
 

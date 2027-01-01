@@ -8,20 +8,23 @@ from typing import Annotated
 
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import NullMember
 
-from agent_comms.execution.input_attempt import UnresolvedInput
-from agent_comms.planning.goal_store_access import GoalStoreAccess
-from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.errors import UnregisteredThreadError
+from agent_comms.execution.input_attempt import UnresolvedInput
+from agent_comms.execution.input_key import BackgroundInputKey, BusInputKey, InputKey, InputKeyText
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.turn_lease import TurnCompletion, TurnLease
-from agent_comms.execution.input_key import BackgroundInputKey, BusInputKey, InputKey, InputKeyText
-from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.live_bus import LivePublishedBus
-from agent_comms.nominal.field_codec import GoalId, NullMember
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.nominal.field_codec import GoalId
+from agent_comms.planning.goal_store_access import GoalStoreAccess
 from agent_comms.planning.goal_waits import (
-    GoalWait, GoalWaits, OwnerWaitRead,
+    GoalWait,
+    GoalWaits,
+    OwnerWaitRead,
 )
+from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_store import RegistryEdit
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation

@@ -10,6 +10,7 @@ from functools import cached_property
 from pathlib import Path
 
 from metaclass_registry.declared_family import UnknownFamilyMember
+from python_introspect.nominal.field_codec import MalformedRecord
 
 from agent_comms.cli_bridges.harness_delivery_states import MonitorEvidence, TakingLedger
 from agent_comms.cli_bridges.shared import (
@@ -27,7 +28,6 @@ from agent_comms.cli_bridges.shared import (
 )
 from agent_comms.cli_bridges.wire_models import WireReference
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import MalformedRecord
 
 
 class ClaudeMonitorFrame(MonitorIncomingFrame):

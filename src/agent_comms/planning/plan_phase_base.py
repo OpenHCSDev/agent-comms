@@ -7,10 +7,15 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.planning.order_phase import OrderPhase
 from agent_comms.planning.orders import Todo
-from agent_comms.planning.phase_evidence import PatternEvidence
-from agent_comms.planning.phase_evidence_declarations import PhaseEvidence
-from agent_comms.planning.plan_reading import PlanReading
+from agent_comms.planning.phase_evidence_declarations import PhaseEvidence, PlanReadingContract
 from agent_comms.registry.threads import Thread
+
+
+class PhaseReading(PlanReadingContract):
+    """A plan reading carrying the repository's tracked problem orders."""
+
+    __slots__ = ()
+    todos: tuple[Todo, ...]
 
 
 class PhaseTask[Context, Phase: OrderPhase](ABC):
@@ -18,7 +23,11 @@ class PhaseTask[Context, Phase: OrderPhase](ABC):
 
     @abstractmethod
     def start(
-        self, comms: Context, assigner: Thread, phase: type[Phase], reading: PlanReading
+        self,
+        comms: Context,
+        assigner: Thread,
+        phase: type[Phase],
+        reading: PhaseReading,
     ) -> None: ...
 
 
@@ -26,7 +35,11 @@ class UnspecifiedPhaseTask(PhaseTask[object, OrderPhase]):
     instruction = "no checked task declared; supply its source, check and brief"
 
     def start(
-        self, comms: object, assigner: Thread, phase: type[OrderPhase], reading: PlanReading
+        self,
+        comms: object,
+        assigner: Thread,
+        phase: type[OrderPhase],
+        reading: PhaseReading,
     ) -> None:
         """Readiness alone cannot authorize a fabricated order."""
 
@@ -87,7 +100,7 @@ class PlanPhase(OrderPhase, declared_name=None):
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
-        PatternEvidence.declaration_modules.add(cls.__module__)
+        PhaseEvidence.declaration_modules.add(cls.__module__)
 
     @classmethod
     def phase_evidence(cls) -> PhaseEvidence:
@@ -98,11 +111,11 @@ class PlanPhase(OrderPhase, declared_name=None):
         return tuple(todo for todo in todos if todo.order.phase is cls)
 
     @classmethod
-    def done(cls, reading: PlanReading) -> bool:
+    def done(cls, reading: PhaseReading) -> bool:
         return reading.holds(cls.phase_evidence())
 
     @classmethod
-    def holding(cls, reading: PlanReading) -> tuple[Todo, ...]:
+    def holding(cls, reading: PhaseReading) -> tuple[Todo, ...]:
         """The open orders serving this phase that a unit holds."""
         return tuple(
             held
@@ -112,18 +125,18 @@ class PlanPhase(OrderPhase, declared_name=None):
         )
 
     @classmethod
-    def ordered(cls, reading: PlanReading) -> bool:
+    def ordered(cls, reading: PhaseReading) -> bool:
         return bool(cls.holding(reading))
 
     @classmethod
-    def ordered_since(cls, reading: PlanReading) -> float:
+    def ordered_since(cls, reading: PhaseReading) -> float:
         """When the phase was first ordered to its current holders; a re-sent order keeps the
         time of the first, so re-sending never restarts the clock."""
         return min(todo.first_ordered_at for todo in cls.holding(reading))
 
     @classmethod
-    def ready(cls, reading: PlanReading) -> bool:
+    def ready(cls, reading: PhaseReading) -> bool:
         return all(phase.done(reading) for phase in cls.after) and not cls.done(reading)
 
 
-PatternEvidence.declaration_modules.add(PlanPhase.__module__)
+PhaseEvidence.declaration_modules.add(PlanPhase.__module__)

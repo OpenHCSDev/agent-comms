@@ -6,6 +6,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, ClassVar, Final
 
+from python_introspect.nominal.field_codec import SnapshotExclude, projected
+
 from agent_comms.coordination.attempt_states import AttemptState
 from agent_comms.coordination.contracts import (
     MAX_IDENTIFIER_CHARS,
@@ -23,12 +25,7 @@ from agent_comms.coordination.tables.participants import (
     OwnerRecord,
     Participants,
 )
-from agent_comms.nominal.field_codec import SnapshotExclude, ThreadLookup, projected
-from agent_comms.storage.typed_table import MutationCapability
-from agent_comms.storage.typed_table import RowMutation
-from agent_comms.storage.typed_table import SQLiteSchemaObject
-from agent_comms.storage.typed_table import TypedTable
-from agent_comms.storage.typed_table import sql_literal
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.storage.typed_table import (
     Column,
     CounterDependent,
@@ -36,9 +33,14 @@ from agent_comms.storage.typed_table import (
     FrozenColumn,
     Generated,
     GuardedInserts,
+    MutationCapability,
     NonDecreasing,
     NonDecreasingWhenPresent,
+    RowMutation,
+    SQLiteSchemaObject,
     TextStorage,
+    TypedTable,
+    sql_literal,
 )
 
 if TYPE_CHECKING:

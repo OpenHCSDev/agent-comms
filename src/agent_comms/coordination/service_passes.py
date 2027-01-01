@@ -7,9 +7,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Self
 
+from python_introspect.nominal.field_codec import WireExclude, WireTransient, projected
+
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.watched import Watched
-from agent_comms.nominal.field_codec import WireExclude, WireTransient, projected
 from agent_comms.registry.agent_settings_wire import AgentSettingsAccess, GlobalSettingsScope
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.workspace_settings import WorkspaceSettings

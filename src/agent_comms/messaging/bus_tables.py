@@ -10,6 +10,7 @@ from itertools import batched
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
 from metaclass_registry.class_fact import ClassFact
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.bus_projection_tables import BusDerivedTables, BusRouteIdentity
@@ -27,7 +28,7 @@ from agent_comms.messaging.messages import (
 )
 from agent_comms.messaging.projection_source import ProducedRow
 from agent_comms.messaging.read_basis import RepliesDisplayScope
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.storage.recorded_time import Timestamped
 from agent_comms.storage.typed_table import (
     Column,

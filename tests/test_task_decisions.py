@@ -7,6 +7,7 @@ from dataclasses import replace
 from functools import partial
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
@@ -24,7 +25,7 @@ from agent_comms.messaging.retained_task_facts import (
     DecisionTaskFact,
     RetainedTaskFacts,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, TurnId
+from agent_comms.nominal.field_codec import GoalId, TurnId
 from agent_comms.planning.goals import Goal
 from agent_comms.planning.task_scope import ExplicitTaskScopeSelection, GoalTaskScope, TurnTaskScope
 from agent_comms.projects.checkouts import Checkout

@@ -8,11 +8,10 @@ from dataclasses import (
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import launch_runtime
-from agent_comms.execution.process_platform import ProcessIdentity, ProcessPlatform, ProcessState
-from agent_comms.execution.thread_launch import ThreadLaunch
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.native_arguments import (
     ConfiguredBinary,
     InheritedArguments,
@@ -20,7 +19,9 @@ from agent_comms.execution.native_arguments import (
     LaunchBinary,
     NativeArguments,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessPlatform, ProcessState
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ClaimedIdentity, OwnerIdentity
 from agent_comms.transport.owner_connection import OwnerConnection, socket_path

@@ -6,18 +6,18 @@ from functools import cached_property
 from typing import Self
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    ExternalJsonShape,
+    FieldCodec,
+    MalformedRecord,
+    WireValue,
+)
 
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.messaging.snapshot_slices import OwnRow
-from agent_comms.nominal.field_codec import (
-    ExternalJsonShape,
-    FieldCodec,
-    MalformedRecord,
-    ThreadLookup,
-    WireValue,
-)
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.thread_creation import CreationIdentityCollisionError, CreationTime
 from agent_comms.registry.thread_identity import ThreadIncarnation, ThreadIncarnationRecord
 from agent_comms.registry.thread_text import ForkedParent
@@ -358,6 +358,14 @@ from types import MappingProxyType
 from typing import Annotated, Literal
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    SlicePolicy,
+    TaggedRecordMember,
+    TaggedUnion,
+    WireOmitDefault,
+    WireRequired,
+    WireTransient,
+)
 
 from agent_comms.errors import OutsideRegistrySlice, RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.input_ingress import InputRegistry
@@ -388,14 +396,6 @@ from agent_comms.messaging.snapshot_slices import (
     SnapshotValue,
     ThreadSlice,
     WholeDocumentValue,
-)
-from agent_comms.nominal.field_codec import (
-    SlicePolicy,
-    TaggedRecordMember,
-    TaggedUnion,
-    WireOmitDefault,
-    WireRequired,
-    WireTransient,
 )
 from agent_comms.projects.change_report import CitationProject
 from agent_comms.projects.checkouts import Checkout

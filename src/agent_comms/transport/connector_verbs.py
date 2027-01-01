@@ -9,12 +9,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from python_introspect.nominal.field_codec import Argument, FieldCodec, PathText
+
 from agent_comms.cli_verbs.declared_verb import DeclaredOptions, DeclaredVerb
 from agent_comms.host_services import HostService
-from agent_comms.nominal.field_codec import Argument, FieldCodec, PathText
 from agent_comms.planning.command import Command
 from agent_comms.transport.connector_store import ConnectorStore
-
 
 LOOPBACK = "127.0.0.1"
 PORT = 18766

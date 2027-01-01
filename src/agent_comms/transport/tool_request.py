@@ -11,19 +11,15 @@ from pathlib import Path
 from typing import Annotated, ClassVar, NoReturn, Self, cast
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, WireTransient
+from python_introspect.nominal.served_declaration import ServesDeclaration
 
 from agent_comms.coordination.tables.board_delivery import NoObservedBoard, ObservedBoard
 from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.child_process import ReadWork
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    ToolCallId,
-    UiGrantId,
-    WireTransient,
-)
-from agent_comms.nominal.served_declaration import ServesDeclaration
+from agent_comms.nominal.field_codec import ToolCallId, UiGrantId
 from agent_comms.registry.threads import ThreadCommandAvailability
+from agent_comms.transport import served_tools
 from agent_comms.transport.background_runs import (
     BackgroundRunStarted,
     BackgroundRunStore,
@@ -41,13 +37,13 @@ from agent_comms.transport.request import (
     ToolRequest,
     declared_result,
 )
-from agent_comms.transport import served_tools
 from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.ui_grant import UiGrantRenewed
 from agent_comms.transport.watch_url import InboxWatchUrl
 from agent_comms_hooks import ToolRefusedError
+
 
 class ToolArgumentsRefusedError(MalformedRecord, ToolRefusedError):
     """Bad external tool arguments, not malformed stored state or a broken implementation."""

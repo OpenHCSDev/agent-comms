@@ -12,6 +12,8 @@ from pathlib import Path
 from traceback import TracebackException
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.execution.native_failures import (
     UNRECORDED_NATIVE_RESPONSE,
@@ -22,7 +24,6 @@ from agent_comms.execution.process_platform import ProcessPlatform
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.nominal.field_codec import (
     ArtifactExclude,
-    FieldCodec,
     InputId,
     ScratchName,
     TurnId,
@@ -31,7 +32,6 @@ from agent_comms.registry.activity import DrainDiagnostic
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import RuntimePatternFile
 from agent_comms.storage.store_files import AtomicFile
-from agent_comms.nominal.text_digest import TextDigest
 
 
 class OwnerProcessOutput(RuntimePatternFile):

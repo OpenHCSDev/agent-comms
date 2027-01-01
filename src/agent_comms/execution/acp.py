@@ -28,6 +28,7 @@ from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 from typing import ClassVar
 
 from acp import RequestError
@@ -44,35 +45,43 @@ from acp.schema import (
     NewSessionResponse,
     PromptRequest,
     PromptResponse,
+    SessionInfoUpdate,
     SetSessionConfigOptionResponse,
     TextContentBlock,
 )
 from acp.stdio import stdio_streams
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel, JsonValue, ValidationError
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.execution import acp_extension
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.cohort import DrainRecipient, next_sealed_assignment
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict, Refused
+from agent_comms.coordination.tables.annotations import SpanAnnotationsRow
 from agent_comms.coordination.tables.assignments import WakeAssignment
-from agent_comms.execution import manual_compaction_bridge
+from agent_comms.coordination.working_memory_annotations import (
+    PreviouslyRequestedAnnotation,
+    WorkingMemoryAnnotations,
+)
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution import acp_extension, manual_compaction_bridge
+from agent_comms.execution.acp_extension import ContextAnnotatedUpdate
 from agent_comms.execution.acp_failure import NativeTurnError
+from agent_comms.execution.acp_questions import AcpQuestionAsker
 from agent_comms.execution.acp_request_consumer import AcpRequestConsumer
 from agent_comms.execution.agent_backend import CompactionOutcome
+from agent_comms.execution.annotation_disclosure import DisclosureWithheld
 from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.coordinated_runtime import SelectedExecution
-from agent_comms.execution.process_platform import ProcessName
-from agent_comms.execution.questions import Answer, CancelledAnswer, Question
-from agent_comms.execution.acp_questions import AcpQuestionAsker
 from agent_comms.execution.controller import (
-    ControllerSeat,
     Controller,
+    ControllerSeat,
     NoController,
     SessionController,
     SessionUpdateSink,
 )
+from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.cursor_owner import CursorOwner
 from agent_comms.execution.cursor_publication import CursorPublication
 from agent_comms.execution.drain_failures import drain_failures
@@ -95,6 +104,8 @@ from agent_comms.execution.native_arguments import (
     LaunchBinary,
 )
 from agent_comms.execution.native_entries import NativeEvidenceScope
+from agent_comms.execution.process_platform import ProcessName
+from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.queued_input import DeliveredInput
 from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.selected.actions import BoundSelectedWriteAuthority
@@ -108,15 +119,17 @@ from agent_comms.execution.session_lifecycle import (
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.execution.turn_runner import RELAY_PREFIX, TurnRunner
+from agent_comms.execution.working_memory_disclosure import DisclosureState
 from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.message_bus import MessageBus
+from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.publisher import ResponseWrites
+from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
     AcpSessionIdText,
     ClaimId,
-    FieldCodec,
     RootId,
 )
 from agent_comms.registry.activity import FailedWakeDiagnostic
@@ -126,17 +139,6 @@ from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from agent_comms.transport.runtime_server import RuntimeServer
-from pathlib import Path
-from agent_comms.errors import RelationViolationError
-from acp.schema import SessionInfoUpdate
-from agent_comms.coordination.tables.annotations import SpanAnnotationsRow
-from agent_comms.coordination.working_memory_annotations import (
-    PreviouslyRequestedAnnotation,
-    WorkingMemoryAnnotations,
-)
-from agent_comms.execution.acp_extension import ContextAnnotatedUpdate
-from agent_comms.execution.annotation_disclosure import DisclosureWithheld
-from agent_comms.execution.working_memory_disclosure import DisclosureState
 from agent_comms.working_memory.working_memory_labels import QuestionVersion
 from agent_comms.working_memory.working_memory_questions import KindQuestion
 from agent_comms.working_memory.working_memory_requests import (
@@ -144,9 +146,7 @@ from agent_comms.working_memory.working_memory_requests import (
     DisclosureRequest,
     FailedAnnotationOutcome,
 )
-from metaclass_registry.declared_family import DeclaredFamily
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
+
 
 @dataclass(frozen=True)
 class AnnotationPolicy(DeclaredFamily, affix="AnnotationPolicy"):

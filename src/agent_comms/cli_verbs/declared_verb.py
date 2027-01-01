@@ -8,8 +8,7 @@ from collections.abc import Sequence
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 class DeclaredOptions:

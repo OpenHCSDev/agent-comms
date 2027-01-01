@@ -4,10 +4,11 @@ import json
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
-from agent_comms.nominal.field_codec import Argument
 from agent_comms.working_memory.working_memory_labels import ClassifierVersion, QuestionVersion
 
 

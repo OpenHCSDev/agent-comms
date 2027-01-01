@@ -11,20 +11,18 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import ClassVar
 
+from python_introspect.nominal.field_codec import FieldCodec, boundary_decoder
+
 from agent_comms.execution.child_process import ResidentManager, SpawnedProcess
-from agent_comms.execution.process_identity import STOP_GRACE_SECONDS
 from agent_comms.execution.launch_runtime import CheckoutSource, RestoredRuntime
+from agent_comms.execution.process_identity import STOP_GRACE_SECONDS
 from agent_comms.execution.systemd_unit import AgentsSlice
 from agent_comms.execution.test_lease import LeaseStart, TestLease
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.installer.build_identity import RepositoryCommit
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.installer.runtime_resolution import StackSources
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    GoalId,
-    boundary_decoder,
-)
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.orders import (
     PullRequests,
     RecordPullRequest,

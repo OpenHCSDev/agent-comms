@@ -4,13 +4,14 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus
+from python_introspect.nominal.field_codec import Argument, WireOmitDefault
+
 from agent_comms.cli_verbs.cli_commands import NamedTargetCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
 from agent_comms.execution.session_file import SessionFile
-from agent_comms.nominal.field_codec import Argument, WireOmitDefault
 
 
 @dataclass(frozen=True)

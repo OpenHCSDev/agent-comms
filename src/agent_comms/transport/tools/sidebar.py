@@ -9,6 +9,7 @@ from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import AbsolutePathText, WireForm, WireName
 
 from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_verbs.cli_command import (
@@ -18,6 +19,7 @@ from agent_comms.cli_verbs.cli_command import (
 )
 from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.context_store import (
     LATEST_CONTEXT,
     CapturedContext,
@@ -25,12 +27,11 @@ from agent_comms.execution.context_store import (
     ContextManifestPage,
     ContextManifestReference,
 )
+from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import Answer
-from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.session_revision import SessionObservation
 from agent_comms.execution.transcript_sources import TranscriptCursor
-from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.turn_context import ContextSourceText, SegmentManifest
 from agent_comms.installer.harness_install import Harness
 from agent_comms.messaging.channel_targets import (
@@ -62,14 +63,13 @@ from agent_comms.messaging.message_files import (
     MessageFilesRead,
     SendsFiles,
 )
-from agent_comms.messaging.message_reference import NamedMessageReference
-from agent_comms.registry.shadow_case import KeepShadowCaseEdit, ShadowCaseEdit
-from agent_comms.messaging.message_search_wire import MessageSearchResult
 from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBounds
+from agent_comms.messaging.message_reference import NamedMessageReference
+from agent_comms.messaging.message_search_wire import MessageSearchResult
 from agent_comms.messaging.page_traversal import LatestSequence
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.served_bus import ServedBus, UnidentifiedBus
-from agent_comms.nominal.field_codec import AbsolutePathText, QuestionId, ThreadLookup, WireForm, WireName
+from agent_comms.nominal.field_codec import QuestionId, ThreadLookup
 from agent_comms.presentation import SentMessageSummary, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import (
@@ -80,6 +80,7 @@ from agent_comms.registry.registry_document import (
 )
 from agent_comms.registry.relationship_store import ShadowRelation, SortableRelationshipGroup
 from agent_comms.registry.relationships import CommsRelationshipSnapshot
+from agent_comms.registry.shadow_case import KeepShadowCaseEdit, ShadowCaseEdit
 from agent_comms.registry.thread_identity import ClaimedIdentity, ThreadIncarnation
 from agent_comms.registry.thread_results import (
     ImportDirectory,
@@ -87,10 +88,12 @@ from agent_comms.registry.thread_results import (
     RenameThreadResult,
     ThreadImported,
 )
-from agent_comms.registry.thread_views import ThreadRecord
-from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.registry.thread_text import ExpectedSession
+from agent_comms.registry.thread_views import ThreadRecord
 from agent_comms.registry.threads import Thread
+from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
+from agent_comms.transport.asked_questions import AskedQuestion
+from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.request import (
     ObservedRequest,
     OptionalRead,
@@ -99,8 +102,6 @@ from agent_comms.transport.request import (
     tool_field,
 )
 from agent_comms.transport.runtime_request import RuntimeRequest
-from agent_comms.transport.background_runs import BackgroundRun
-from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import ModelLabel

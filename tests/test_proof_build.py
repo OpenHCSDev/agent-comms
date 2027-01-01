@@ -1,4 +1,5 @@
 import os
+
 """Build-bound close uses real repositories and a retained-history bus copy."""
 import subprocess
 import time
@@ -6,11 +7,13 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 import fixture_git
 from agent_comms.cli_verbs.check_root import CheckRoot
 from agent_comms.comms import wire
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.build_identity import (
     DeliveredCommitNotInstalledError,
     ProofBuildMismatchError,
@@ -28,7 +31,7 @@ from agent_comms.installer.probes.packages import (
 )
 from agent_comms.installer.runtime_record import CorePackage, RuntimePackage
 from agent_comms.installer.runtime_resolution import RuntimeResolution
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.delivery_evidence import FileDeliveryEvidence
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
@@ -58,7 +61,6 @@ from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.order import Team

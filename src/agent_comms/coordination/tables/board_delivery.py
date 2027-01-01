@@ -9,17 +9,17 @@ from functools import cached_property
 from pathlib import Path
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import MalformedRecord
+
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import CoordinationBeginUnavailable
 from agent_comms.coordination.schema import CoordinatorRow
-from agent_comms.storage.typed_table import WithoutRowid
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.nominal.compact_text import ReportLines
-from agent_comms.nominal.field_codec import MalformedRecord
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
-from agent_comms.storage.typed_table import Column
+from agent_comms.storage.typed_table import Column, WithoutRowid
 from agent_comms.task_attachments.team_pings import TeamUpdate
 from agent_comms.transport.bus_context import BusContext
 from agent_comms_hooks.board import BoardEntry, SessionBoard

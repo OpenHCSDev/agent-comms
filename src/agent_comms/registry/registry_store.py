@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec, NullMember
 
 from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.errors import StaleFence
@@ -34,7 +35,7 @@ from agent_comms.execution.turn_lease import (
 )
 from agent_comms.execution.turn_registry import TurnRegistry
 from agent_comms.messaging.routing import NoInstallResume, Routing
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, TurnId
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.registry.presence import PresenceCapture, PresenceChange, PresenceRevision
 from agent_comms.registry.presence_reads import RegistryPathRead
 from agent_comms.registry.registration_change import InitialRegistration, NativeSourcePublication

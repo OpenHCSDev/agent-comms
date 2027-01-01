@@ -7,6 +7,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Executing
 
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.assignment_states import (
@@ -29,8 +31,7 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.selected.source_batch import SelectedSource
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.messages import NoticeRole
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, TurnId
-from agent_comms.nominal.lifecycle_capability import Executing
+from agent_comms.nominal.field_codec import MessageId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_model import DeclaredModel

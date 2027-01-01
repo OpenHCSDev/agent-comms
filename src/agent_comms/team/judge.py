@@ -36,22 +36,23 @@ from pathlib import Path
 from typing import Annotated, ClassVar, NoReturn
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.comms import Comms
-from agent_comms.errors import TodoError
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     BoundedText,
     FieldCodec,
     MalformedRecord,
-    MessageId,
     RecordProblems,
 )
+from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.comms import Comms
+from agent_comms.errors import TodoError
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.planning.order_words import (
-    refused_directive_text,
     GrowthReason,
     StrikeReason,
     VerdictReason,
+    refused_directive_text,
 )
 from agent_comms.planning.orders import (
     AbandonedHeadVerdict,
@@ -95,7 +96,6 @@ from agent_comms.transport.tools.orders import (
     CommsUnjudgedTool,
     CommsVerdictsTool,
 )
-from agent_comms.nominal.text_digest import TextDigest
 
 EDIT_LINE = "required with edit IDs: an exact diff line each edit contains; repeat for each"
 BRANCH = re.compile(r"\bisinstance\(|\bhasattr\(|^\s*(if|elif|match|case)\b|\bif\b.*\belse\b")

@@ -3,16 +3,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import Argument, Normalize
+
 from agent_comms.cli_support.command_mixins import ConstraintDroppedResult
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import (
     WorktreeArgument,
     _message_reference,
 )
 from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import Argument, Normalize
 from agent_comms.task_attachments.task_sources import CorrectionTaskChange, UserTaskDrop
 
 

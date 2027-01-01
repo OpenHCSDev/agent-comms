@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
-from agent_comms.execution.pi_counts import UsageAccount
-from agent_comms.execution.provider_records import ReportedText
-from native_proof_cases import read_context_proof, read_proof_rows, write_proof_rows
-
+from agent_comms.comms import wire
 from agent_comms.coordination.errors import IdentityConflict
+from agent_comms.execution.backend import TurnOutput
+from agent_comms.execution.coding_child import CodingChild, ToollessMode
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestartEnvironment
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_entries import (
@@ -34,6 +34,7 @@ from agent_comms.execution.native_session_files import NativeAgentSettings, Nati
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.native_startup import NATIVE_STARTUP_POLICY
 from agent_comms.execution.native_transcript import NativeTranscript
+from agent_comms.execution.pi_counts import UsageAccount
 from agent_comms.execution.pi_events import (
     ContextCommitted,
     FailedResponseOutcome,
@@ -41,21 +42,21 @@ from agent_comms.execution.pi_events import (
     PiEvent,
     Response,
 )
-from agent_comms.comms import wire
-from agent_comms.execution.coding_child import CodingChild, ToollessMode
+from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.tracked_turn import TrackedTurnSession
 from agent_comms.execution.turn_failure import (
-    ModelOutputLimited, ModelRequestFailed,
+    ModelOutputLimited,
+    ModelRequestFailed,
     NativePiTerminalFailure,
 )
-from agent_comms.execution.backend import TurnOutput
 from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, ProgressWatchdog
-from agent_comms.nominal.field_codec import FieldCodec, InputId
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.threads import NativeThread
 from agent_comms.team.deal_delivery import EmptyDealDelivery, SystemPromptDelivery
+from native_proof_cases import read_context_proof, read_proof_rows, write_proof_rows
 
 INPUT_ID = InputId('a' * 32)
 DIGEST = 'b' * 64
@@ -410,8 +411,10 @@ def test_a_context_language_model_runs_with_owner_authorized_bash_alone(tmp_path
     edits its mirrored context. A clm-local model is offered the fleet's declared bash alone,
     on the coding transport its owner authorizes, whatever the input would grant; any other
     model keeps the input's mode."""
-    from agent_comms.execution.channel_coding_tools import CodingSocketMode
-    from agent_comms.execution.channel_coding_tools import ContextLanguageModelMode
+    from agent_comms.execution.channel_coding_tools import (
+        CodingSocketMode,
+        ContextLanguageModelMode,
+    )
 
     comms = wire(tmp_path)
     thread = NativeThread("clm", frozenset(), Checkout(tmp_path))

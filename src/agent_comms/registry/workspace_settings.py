@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.nominal.configuration_record import ConfigurationRecord
-from agent_comms.nominal.field_codec import Description
 from python_introspect import FieldLabel
+from python_introspect.nominal.configuration_record import ConfigurationRecord
+from python_introspect.nominal.field_codec import Description
 
 
 @dataclass(frozen=True, kw_only=True)

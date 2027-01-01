@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from agent_comms_project import AgentCommsProject
 from nominal_refactor_advisor import audit
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.claude_protocol import ClaudeRecord
 from agent_comms.execution.channel_coding_tools import CodingToolRequest
@@ -18,7 +19,6 @@ from agent_comms.execution.input_attempt import (
 from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.installer.native_package import NativeSourceDeclaration
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import UnobservedTools
 from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms.ui_model.delivery import DeliveryView

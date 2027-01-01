@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import RootCliCommand
+from python_introspect.nominal.field_codec import Argument
+
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.nominal.field_codec import Argument
+from agent_comms.cli_verbs.cli_verb import RootCliCommand
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.storage.locked_store import LiveFilesRequest
 from agent_comms.storage.typed_table import ExternalStore, ReconciledFile, StoreRewrite

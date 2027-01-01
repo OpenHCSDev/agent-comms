@@ -9,9 +9,34 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    DeclaredWireType,
+    FieldPlan,
+    WireAbsentNone,
+    WireName,
+    WireNullDefault,
+    WireOmitDefault,
+    boundary_decoder,
+)
 
 from agent_comms.execution import agent_events as events
 from agent_comms.execution.agent_backend import ConvertedEvent, UnconvertedEvent
+from agent_comms.execution.failure_source import UnrecordedFailureSource
+from agent_comms.execution.native_failures import (
+    NativeOperationFailureRead,
+    NativePiUnavailable,
+    NativeResponseFailureRead,
+)
+from agent_comms.execution.native_input_proof import (
+    NativeContextRecord,
+    NativeInputCommit,
+    NativeInputLocation,
+)
+from agent_comms.execution.native_output import NativeOutputLocation, NativeRecordLocation
+from agent_comms.execution.native_pi import NativePiOperationFailed
+from agent_comms.execution.native_session_reopen import PiSessionId
+from agent_comms.execution.native_turn_context import NativeContextManifestData
+from agent_comms.execution.pi_commands import ExtensionUiResponse, PiCommand, UnknownCommand
 from agent_comms.execution.pi_payloads import (
     AbsentMessage,
     CompactionData,
@@ -30,31 +55,6 @@ from agent_comms.execution.pi_payloads import (
     StreamedMessage,
     UnreportedUsage,
 )
-from agent_comms.execution.questions import (
-    ChoiceRequest,
-    FormQuestion,
-    PermissionOptionId,
-    PermissionQuestion,
-    Question,
-    QuestionOption,
-    TextField,
-)
-from agent_comms.execution.failure_source import UnrecordedFailureSource
-from agent_comms.execution.native_failures import (
-    NativeOperationFailureRead,
-    NativePiUnavailable,
-    NativeResponseFailureRead,
-)
-from agent_comms.execution.native_input_proof import (
-    NativeContextRecord,
-    NativeInputCommit,
-    NativeInputLocation,
-)
-from agent_comms.execution.native_output import NativeOutputLocation, NativeRecordLocation
-from agent_comms.execution.native_pi import NativePiOperationFailed
-from agent_comms.execution.native_session_reopen import PiSessionId
-from agent_comms.execution.native_turn_context import NativeContextManifestData
-from agent_comms.execution.pi_commands import ExtensionUiResponse, PiCommand, UnknownCommand
 from agent_comms.execution.pi_vocabulary import CompactionReason, UnknownCompactionReason
 from agent_comms.execution.pi_wire import (
     AnonymousRequest,
@@ -66,6 +66,15 @@ from agent_comms.execution.pi_wire import (
     UnknownPayload,
 )
 from agent_comms.execution.provider_records import ReportedText
+from agent_comms.execution.questions import (
+    ChoiceRequest,
+    FormQuestion,
+    PermissionOptionId,
+    PermissionQuestion,
+    Question,
+    QuestionOption,
+    TextField,
+)
 from agent_comms.execution.request_progress import RequestProgress
 from agent_comms.execution.turn_phase import (
     AcceptsPrompt,
@@ -76,20 +85,8 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
     TurnPhase,
 )
-from agent_comms.nominal.field_codec import (
-    DeclaredWireType,
-    FieldCodec,
-    FieldPlan,
-    InputId,
-    MalformedRecord,
-    ToolCallId,
-    TurnId,
-    WireAbsentNone,
-    WireName,
-    WireNullDefault,
-    WireOmitDefault,
-    boundary_decoder,
-)
+from agent_comms.nominal.compact_text import FieldCodec
+from agent_comms.nominal.field_codec import InputId, MalformedRecord, ToolCallId, TurnId
 from agent_comms.transport.tool_declaration import ToolDeclaration
 
 if TYPE_CHECKING:

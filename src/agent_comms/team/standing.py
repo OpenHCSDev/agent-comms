@@ -7,28 +7,23 @@ import math
 import time
 from abc import abstractmethod
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, Id128
 
 from agent_comms import team
-from agent_comms.cli_bridges.claude_session_state import OwedProgress
-from agent_comms.team.heartbeat_subjects import (
-    HeartbeatSubject,
-    PassSubject,
-    PhaseSubject,
-    RequestSubject,
-)
-from agent_comms.team.team_comms import TeamComms
-from agent_comms.transport.bus_context import BusContext
 from agent_comms.cli_bridges.bridge_pause import SessionBridge
+from agent_comms.cli_bridges.claude_session_state import OwedProgress
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_bridges.session_watch import DeafWatch
+from agent_comms.comms import Comms
 from agent_comms.coordination.service_passes import ServicePassStore, TeamPass
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
+from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.watch_passes import ConnectorWatch, WatchPass
 from agent_comms.installer.build_identity import (
     InstalledBuild,
@@ -45,10 +40,18 @@ from agent_comms.messaging.agent_inbox import TakenInputAfterSeq
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget, CommsTag, ThreadTarget
 from agent_comms.messaging.message_page import PageBounds
-from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, Id128
-from agent_comms.planning.order_goal_actions import ReissuedOrderGoalAction
+from agent_comms.messaging.messages import Message, MessageKind, NeedsAnswerKind
+from agent_comms.nominal.field_codec import GoalId
+from agent_comms.planning.goal_actions import GoalActionContext
 from agent_comms.planning.held_orders import HeldOrders
+from agent_comms.planning.order_goal_actions import (
+    CreateProblemGoalAction,
+    FiledProblem,
+    FreshChildOrderRecipient,
+    OrderGoalAction,
+    ProblemOrderGoalAction,
+    ReissuedOrderGoalAction,
+)
 from agent_comms.planning.orders import (
     Assignment,
     OwnerRequest,
@@ -58,23 +61,39 @@ from agent_comms.planning.orders import (
     Todo,
     UnmergedListedPullRequest,
 )
-from agent_comms.planning.owner_requests import OwnerRequestId
-from agent_comms.planning.plan_phase_base import PhaseTask, PlanPhase
+from agent_comms.planning.owner_requests import NewestOpenRequest, OwnerRequestId
+from agent_comms.planning.plan_phase_base import PhaseReading, PhaseTask, PlanPhase
 from agent_comms.planning.plan_reading import PlanReading
+from agent_comms.projects.checkouts import Checkout, CheckoutStart
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.projects.repository_sources import LocalRepositorySource
+from agent_comms.projects.shell_effects import (
+    AcquireRepositoryStorageEffect,
+    CreateCheckoutStorageEffect,
+)
+from agent_comms.projects.storage_projection import StorageProjection
+from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
+from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
-from agent_comms.registry.threads import Thread
+from agent_comms.registry.thread_status import StoppedThreadStatus
+from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.owner_notices import OrderNotice, TeamNotice
+from agent_comms.team.heartbeat_subjects import (
+    HeartbeatSubject,
+    PassSubject,
+    PhaseSubject,
+    RequestSubject,
+)
 from agent_comms.team.idle_units import IdleExecutors
 from agent_comms.team.standing_rules import (
     ClearingVerb,
     CoreActsStandingRule,
     DatedStandingRule,
+    FamilyScan,
     HeartbeatFrame,
     IndependentStandingRule,
     OrderHeadReviewCommands,
@@ -84,37 +103,16 @@ from agent_comms.team.standing_rules import (
     SinceDatedStandingRule,
     StandingRule,
     SubjectsStandingRule,
-    FamilyScan,
     UndatedIndependentStandingRule,
     UndatedStandingRule,
     UrgentStandingRule,
 )
+from agent_comms.team.team_comms import TeamComms
 from agent_comms.team.team_service import TeamService
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.ui_model.teammate_state import AwaitingTeam, TeammateState
 from agent_comms_hooks import SubagentId
-from dataclasses import replace
-from agent_comms.comms import Comms
-from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.planning.goal_actions import GoalActionContext
-from agent_comms.planning.order_goal_actions import (
-    CreateProblemGoalAction,
-    FiledProblem,
-    FreshChildOrderRecipient,
-    OrderGoalAction,
-    ProblemOrderGoalAction,
-)
-from agent_comms.planning.owner_requests import NewestOpenRequest
-from agent_comms.projects.checkouts import Checkout, CheckoutStart
-from agent_comms.projects.repository_sources import LocalRepositorySource
-from agent_comms.projects.shell_effects import (
-    AcquireRepositoryStorageEffect,
-    CreateCheckoutStorageEffect,
-)
-from agent_comms.projects.storage_projection import StorageProjection
-from agent_comms.registry.native_settings import NativeThreadDefaults
-from agent_comms.registry.thread_status import StoppedThreadStatus
-from agent_comms.registry.threads import NativeThread
-from agent_comms.messaging.messages import MessageKind, NeedsAnswerKind
+
 
 def unanswered_teammate_asks(
     source: BusReader,
@@ -258,7 +256,11 @@ class CheckedPhaseTask(FiledProblem, PhaseTask[Comms, PlanPhase]):
             raise ValueError("A phase task needs a finite positive review interval.")
 
     def start(
-        self, comms: Comms, assigner: Thread, phase: type[PlanPhase], reading: PlanReading
+        self,
+        comms: Comms,
+        assigner: Thread,
+        phase: type[PlanPhase],
+        reading: PhaseReading,
     ) -> None:
         if not phase.ready(reading) or phase.ordered(reading):
             return

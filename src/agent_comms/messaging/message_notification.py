@@ -2,20 +2,6 @@
 
 from __future__ import annotations
 
-from agent_comms.execution.turn_lease import TurnCompletion, TurnLeaseFence
-from agent_comms.messaging.assignment_notice import AssignmentNotice
-from agent_comms.messaging.human_read_cut import HumanReadCut
-from agent_comms.messaging.message_reads import MessageDeliveryRead, MessageReferencesRead
-from agent_comms.messaging.notification_assignment import (
-    AssignmentSource,
-    NotificationAssignment,
-    NotificationAssignmentRead,
-    NotificationReadMark,
-    NotificationSelection,
-)
-from agent_comms.messaging.notification_contracts import NotificationEvidenceSource, RevisionChanges
-
-
 from abc import abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -24,11 +10,25 @@ from functools import cached_property
 from itertools import batched
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import TaggedRecordMember, TaggedUnion
+
 from agent_comms.execution.transcript_sources import AssignedTranscriptSource
+from agent_comms.execution.turn_lease import TurnCompletion, TurnLeaseFence
+from agent_comms.messaging.assignment_notice import AssignmentNotice
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
+from agent_comms.messaging.human_read_cut import HumanReadCut
+from agent_comms.messaging.message_reads import MessageDeliveryRead, MessageReferencesRead
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
+from agent_comms.messaging.notification_assignment import (
+    AssignmentSource,
+    NotificationAssignment,
+    NotificationAssignmentRead,
+    NotificationReadMark,
+    NotificationSelection,
+)
+from agent_comms.messaging.notification_contracts import NotificationEvidenceSource, RevisionChanges
 from agent_comms.messaging.notification_evidence import (
     FirstRecipient,
     OutcomeViewer,
@@ -44,18 +44,16 @@ from agent_comms.messaging.notification_progress import (
 from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
 from agent_comms.messaging.revision_views import AssignmentEvidenceView, HumanReadEvidenceView
 from agent_comms.messaging.routing import Routing
-from agent_comms.nominal.field_codec import MessageId, TaggedRecordMember, TaggedUnion, ThreadLookup
-from agent_comms.registry.presence_reads import ActivityRegistration
-from agent_comms.registry.registry_provenance import NamespaceRead
-from agent_comms.registry.thread_reads import CheckoutSelectionRule
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.registry.agent_activity import AgentActivity
-from agent_comms.registry.recipient_activity import RecordedRecipientActivity
+from agent_comms.registry.presence_reads import ActivityRegistration
+from agent_comms.registry.recipient_activity import RecipientActivity, RecordedRecipientActivity
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.registry_provenance import NamespaceRead
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
+from agent_comms.registry.thread_reads import CheckoutSelectionRule
 from agent_comms.registry.threads import NativeThread, Thread
-from agent_comms.registry.recipient_activity import RecipientActivity
-
 
 
 @dataclass(frozen=True)

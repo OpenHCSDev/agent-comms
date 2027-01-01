@@ -7,22 +7,33 @@ permission to send and live-context ownership. Installation never resets them.
 from __future__ import annotations
 
 import sqlite3
+from abc import abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import partial
+from pathlib import Path
 from typing import Annotated
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    JsonShapeFamily,
+    JsonShapeMember,
+    MalformedRecord,
+    NativeContext,
+    Sha256Text,
+)
 
 from agent_comms.coordination.errors import (
     IdentityConflict,
     StaleFence,
 )
 from agent_comms.coordination.tables.executions import ExecutionRecord
+from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.participants import OwnerGenerations, Participants
 from agent_comms.coordination.tables.responses import ResponseObligation
-from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
+from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_input_proof import (
     NativeContextProof,
     NativeContextRecord,
@@ -47,24 +58,22 @@ from agent_comms.execution.native_session_reopen import (
     NoSessionRetention,
     PiSessionId,
 )
-from agent_comms.execution.transcript_record_base import PublishedReplyRevision
+from agent_comms.execution.pi_vocabulary import PendingStopReason, PiStopReason
 from agent_comms.execution.selected.triage import (
     AbsentTriageDecisionRecord,
     RecordedTriageText,
     TriageDecisionRecord,
 )
+from agent_comms.execution.transcript_record_base import PublishedReplyRevision
 from agent_comms.execution.turn_item import FreshNativeId
 from agent_comms.nominal.field_codec import (
-    FieldCodec,
     InputId,
-    MalformedRecord,
-    NativeContext,
     RootId,
-    Sha256Text,
     SlotId,
     ThreadLookup,
     ToolCallId,
 )
+from agent_comms.registry.thread_identity import ClaimedIdentity, GenerationCounter
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
     AttachedPracticeRebuild,
@@ -85,12 +94,7 @@ from agent_comms.storage.typed_table import (
     sql_literal,
 )
 from agent_comms.transport.tool_declaration import SelectedToolDenied
-from abc import abstractmethod
-from pathlib import Path
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.pi_vocabulary import PendingStopReason, PiStopReason
-from agent_comms.nominal.field_codec import JsonShapeFamily, JsonShapeMember
-from agent_comms.registry.thread_identity import ClaimedIdentity, GenerationCounter
+
 
 class NativeClaimEpoch(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="NativeClaim"):
     @abstractmethod

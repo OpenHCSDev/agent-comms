@@ -6,9 +6,18 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Generic, Self, TypeVar
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    FieldPlan,
+    RecordMember,
+    TaggedRecordMember,
+    TaggedUnion,
+    TargetBound,
+    WireValue,
+)
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Successful
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.cli_verbs.cli_verb import NamedCliCommand
 from agent_comms.cli_verbs.cli_result import (
     CliResult,
     ResultShower,
@@ -16,7 +25,7 @@ from agent_comms.cli_verbs.cli_result import (
     TargetEditResult,
     TargetReport,
 )
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand, NamedCliCommand
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.config_option import CatalogOffer, ConfigCatalogSource
@@ -30,16 +39,6 @@ from agent_comms.messaging.channel_targets import (
     SurroundingChannel,
 )
 from agent_comms.messaging.channels import Channel
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    FieldPlan,
-    RecordMember,
-    TaggedRecordMember,
-    TaggedUnion,
-    TargetBound,
-    WireValue,
-)
-from agent_comms.nominal.lifecycle_capability import LifecycleCapability, Successful
 from agent_comms.planning.command import Command
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogAccess, NoCatalog

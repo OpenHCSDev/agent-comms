@@ -14,9 +14,7 @@ from typing import IO, BinaryIO, Self
 
 import pytest
 from pydantic import JsonValue
-from agent_comms.cli_support.cli_runtime import CliInvocation
-from agent_comms.execution.importing import ImportBuffer, ImportSnapshot
-from transcript_record_fixture import transcript_record
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_bridges.codex import CodexAppServer
@@ -27,13 +25,13 @@ from agent_comms.cli_bridges.codex_protocol import (
     ItemsList,
     RequestParams,
 )
+from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_bridges.codex_rollout import (
     ROLLOUT_RECORD,
     ForeignItem,
     ForeignRecord,
     ResponseItemRecord,
 )
-from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_bridges.history import (
     DefaultAddress,
     OfflineHistory,
@@ -43,9 +41,10 @@ from agent_comms.cli_bridges.opencode import OpenCodeConnection, OpenCodeServer
 from agent_comms.cli_bridges.opencode_parts import SavedMessage
 from agent_comms.cli_bridges.opencode_protocol import IdleStatus, OpenCodeStream, Session
 from agent_comms.cli_bridges.runtime_updates import FinishedItem, RuntimeUpdate
+from agent_comms.cli_support.cli_runtime import CliInvocation
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import NO_PROCESS
+from agent_comms.execution.context_provenance import FileProvenance, HistoricalInstructionProvenance
 from agent_comms.execution.imported_messages import (
     ImportedMessage,
     ImportedReply,
@@ -53,12 +52,11 @@ from agent_comms.execution.imported_messages import (
     ImportLimits,
 )
 from agent_comms.execution.imported_session_metadata import ImportedSessionMetadata
+from agent_comms.execution.importing import ImportBuffer, ImportSnapshot
 from agent_comms.execution.native_entries import ImportedMetadataEntry, NativeEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.process_identity import NO_PROCESS
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.execution.context_provenance import FileProvenance
-from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
-from agent_comms.registry.thread_results import ThreadImported
 from agent_comms.installer.harness_install import (
     ClaudeCodeHarness,
     CodexHarness,
@@ -66,10 +64,11 @@ from agent_comms.installer.harness_install import (
     OpenCodeHarness,
     PiHarness,
 )
-from agent_comms.nominal.field_codec import FieldCodec, MessageId
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_creation import RecordedCreationTime
+from agent_comms.registry.thread_results import ThreadImported
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.thread_text import (
     AnySession,
@@ -81,13 +80,14 @@ from agent_comms.registry.thread_text import (
 )
 from agent_comms.registry.threads import ExternalThread, NativeThread, ThreadProvenance
 from agent_comms.transcript.transcript_events import TextTranscript
-from conftest import ui_core_read
 from agent_comms.transport.tools.sidebar import CommsImportedSourceTool
 from agent_comms.ui_model.message_category import (
     AgentCategory,
     ThinkingCategory,
     UserCategory,
 )
+from conftest import ui_core_read
+from transcript_record_fixture import transcript_record
 
 
 def lines(path: Path, records: Iterable[dict[str, JsonValue]], tail: str = "") -> Path:

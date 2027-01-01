@@ -1,23 +1,24 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
 from dataclasses import dataclass, fields
 from pathlib import Path
-from collections.abc import Iterable
 from typing import Annotated, ClassVar, Self
 
-from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_verbs.cli_command import CreatesThread, TargetActionCommand
-from agent_comms.cli_verbs.cli_commands import NameArgument, ThreadCreatedResult, _tag_choice_text
-from agent_comms.cli_verbs.model_context import ModelContextArguments
-from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     EditorFormat,
     FieldCodec,
     Multiline,
     Normalize,
 )
+
+from agent_comms.cli_verbs.cli_command import CreatesThread, TargetActionCommand
+from agent_comms.cli_verbs.cli_commands import NameArgument, ThreadCreatedResult, _tag_choice_text
+from agent_comms.cli_verbs.cli_verb import CliBus
+from agent_comms.cli_verbs.model_context import ModelContextArguments
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.projects.checkout_changes import prepare_thread_checkout
 from agent_comms.projects.checkout_changes_wire import CurrentCheckoutWorktreeMode, WorktreeMode
 from agent_comms.projects.checkouts import Checkout

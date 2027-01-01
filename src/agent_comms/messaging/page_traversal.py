@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar
 
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NominalSpelling,
     NominalText,
     NullMember,
@@ -19,6 +19,7 @@ from agent_comms.nominal.field_codec import (
     TaggedRecordMember,
     TaggedUnion,
 )
+
 from agent_comms.transport.tool_result import ToolResult
 
 if TYPE_CHECKING:

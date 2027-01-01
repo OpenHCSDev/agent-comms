@@ -15,9 +15,11 @@ from sqlite3 import Connection
 from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.coordination.errors import StaleRevision, TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.agent_backend import RuntimeLocation
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.history_view import HistoryView
 from agent_comms.execution.input_root_authority import MarksSourceRead, TranscriptHistorySource
@@ -39,12 +41,7 @@ from agent_comms.messaging.sent_message import (
 )
 from agent_comms.messaging.sent_reports import ResolvesSentReports
 from agent_comms.messaging.watched import FileSource, Watched
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    ThreadLookup,
-    ToolCallId,
-)
+from agent_comms.nominal.field_codec import ThreadLookup, ToolCallId
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ThreadIncarnation,
@@ -94,7 +91,6 @@ from agent_comms.transcript.transcript_events import (
     TurnDigest,
 )
 from agent_comms.transport.tool_declaration import ToolDeclaration
-from agent_comms.execution.agent_backend import RuntimeLocation
 
 
 class UnassignedSentReportResolver(ResolvesSentReports):

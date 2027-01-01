@@ -12,6 +12,8 @@ from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 
+from python_introspect.nominal.field_codec import MalformedRecord
+
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import pi_commands as commands
@@ -38,19 +40,19 @@ from agent_comms.execution.native_pi import (
 )
 from agent_comms.execution.native_prompt_send import PromptSendFailure
 from agent_comms.execution.native_startup import NativeStartup
+from agent_comms.execution.native_transcript import DraftPublication
 from agent_comms.execution.owned_send import OwnedSend
 from agent_comms.execution.pi_payloads import UserMessage
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice
 from agent_comms.execution.request_progress import NO_REQUEST_OBSERVER, RequestObserver
 from agent_comms.execution.selected.session import SelectedSession
-from agent_comms.execution.native_transcript import DraftPublication
 from agent_comms.execution.turn_context import InputContributionCoordinates
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_inbox import TurnInbox
 from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, TurnWait, TurnWaitExpired
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.field_codec import InputId, MalformedRecord
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.storage.maintenance_barrier import UNCOORDINATED_INGRESS, MaintenanceIngress
 from agent_comms.transport.native_tool_mode import NativeToolMode
 from agent_comms.transport.tool_declaration import SelectedToolDenied

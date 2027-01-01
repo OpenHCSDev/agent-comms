@@ -9,6 +9,7 @@ from contextlib import closing
 from dataclasses import FrozenInstanceError, replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, SnapshotExclude
 
 from agent_comms.coordination.assignment_states import CompletedAssignment, EngagedAssignment
 from agent_comms.coordination.attempt_states import (
@@ -65,10 +66,9 @@ from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.child_process import Platform, SpawnedProcess
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import AssignmentId, FieldCodec, MessageId, SnapshotExclude
+from agent_comms.nominal.field_codec import AssignmentId, MessageId
 from agent_comms.storage.store_files import StoreBusy
-from agent_comms.storage.typed_table import SQLiteJournalMode
-from agent_comms.storage.typed_table import HeldBusFile, JsonStorage
+from agent_comms.storage.typed_table import HeldBusFile, JsonStorage, SQLiteJournalMode
 from agent_comms.waking.wake_policy import FullWake
 from bus_record_fixture import (
     OWNER_LOOKUP,

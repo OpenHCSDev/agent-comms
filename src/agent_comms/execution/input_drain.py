@@ -12,22 +12,9 @@ from typing import ClassVar, cast
 
 from acp.schema import PromptResponse
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.async_types import UnitFuture, UnitTask
+from python_introspect.nominal.lifecycle_capability import Executing
 
-from agent_comms.execution.acp_extension import (
-    InputDeliveryChangedUpdate,
-    LiveQueueScope,
-    NoQueueScope,
-    PromptRequest,
-    QueueChangedUpdate,
-    QueueScope,
-)
-from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.input_attempt import (
-    UNOBSERVED_DELIVERY_SCOPE,
-    InputDeliveryScope,
-    OwnerQueueInputDeliveryScope,
-)
-from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.comms import Comms
 from agent_comms.coordination.cohort import next_sealed_assignment
 from agent_comms.coordination.cohort_schema import AcceptanceFrontier
@@ -36,8 +23,18 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.participant_store import ParticipantSnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.acp_extension import (
+    InputDeliveryChangedUpdate,
+    LiveQueueScope,
+    NoQueueScope,
+    PromptRequest,
+    QueueChangedUpdate,
+    QueueScope,
+)
 from agent_comms.execution.agent_backend import OwnedInboxDrainer
+from agent_comms.execution.agent_events import InputEventSource, InputEventState
 from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.cursor_owner import CursorOwner, CursorState
 from agent_comms.execution.drain_failures import (
@@ -48,9 +45,13 @@ from agent_comms.execution.drain_failures import (
 )
 from agent_comms.execution.following_input_contracts import FollowingInputRetirement
 from agent_comms.execution.image_input import ImageInput
+from agent_comms.execution.input_attempt import (
+    UNOBSERVED_DELIVERY_SCOPE,
+    InputDeliveryScope,
+    OwnerQueueInputDeliveryScope,
+)
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_effects import InputEffects
-from agent_comms.execution.agent_events import InputEventSource, InputEventState
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.proven_source_coverage import SourcePrefix
@@ -101,9 +102,12 @@ from agent_comms.messaging.messages import Message
 from agent_comms.messaging.read_basis import DisplayBasis
 from agent_comms.messaging.routing import ScheduledTurn
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.storage.native_changes import DirectorySource, FileLifetimeSource
-from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId, ThreadLookup
-from agent_comms.nominal.lifecycle_capability import Executing
+from agent_comms.nominal.field_codec import (
+    AcpSessionId,
+    InputId,
+    RootId,
+    ThreadLookup,
+)
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.registry.activity import FailedWakeDiagnostic, StoppedDrainDiagnostic
 from agent_comms.registry.registry_document import RegistryDocument, RegistryEntry, RegistrySnapshot
@@ -116,6 +120,7 @@ from agent_comms.storage.maintenance_barrier import (
     MaintenancePhase,
     MaintenanceStatus,
 )
+from agent_comms.storage.native_changes import DirectorySource, FileLifetimeSource
 from agent_comms.transport.branch_files import BackgroundRunFile
 from agent_comms.transport.owner_requests import OwnerRetiredReply, StopOwnerRuntimeRequest
 from agent_comms.transport.runtime_server import RuntimeServer

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from python_introspect.nominal.field_codec import FrozenRecordMember
+
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import FrozenRecordMember
 from agent_comms.transport.tool_result import ToolResult
 
 

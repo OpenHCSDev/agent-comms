@@ -17,6 +17,20 @@ from typing import Annotated, ClassVar, Self, Type, cast, dataclass_transform, g
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    ExternalJsonShape,
+    FieldCodec,
+    InlineFieldPlan,
+    ValueDecoder,
+    WireExclude,
+    WireName,
+    WireOmitDefault,
+    WireOrder,
+    WireValue,
+    _member_decoders,
+    compile_decoder,
+    projected,
+)
 
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
@@ -66,21 +80,9 @@ from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTask
 from agent_comms.nominal.compact_text import CompactText
 from agent_comms.nominal.field_codec import (
     ClaimId,
-    ExternalJsonShape,
-    FieldCodec,
-    InlineFieldPlan,
     MessageId,
     PublicationExclude,
     ThreadLookup,
-    ValueDecoder,
-    WireExclude,
-    WireName,
-    WireOmitDefault,
-    WireOrder,
-    WireValue,
-    _member_decoders,
-    compile_decoder,
-    projected,
 )
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence, SourceRoots
 from agent_comms.registry.thread_creation import ThreadCreationSource
@@ -1199,7 +1201,7 @@ class Message(
         """Project the public envelope from its declared stored fields, not domain objects."""
         tables = cls.tables()
         stored = {name: table for table in tables for name in table.column_projection()}
-        pieces = [stored[plan.name].wire_record(db, plan)
+        pieces = [stored[plan.name].stored_wire_record(db, plan)
                   for plan in FieldCodec.recorded_field_plans(cls)]
         identity_key = cls.message_id.wire_name
         pieces.append("json_object('" + identity_key + "', " + identity.qualified("message_id") + ")")

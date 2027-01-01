@@ -10,6 +10,9 @@ from functools import cached_property
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.lifecycle_capability import Unresolved
+
 import agent_comms.messaging.bus as bus
 from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
@@ -41,11 +44,15 @@ from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import GoalId, InputId, RootId, ThreadLookup, TurnId
-from agent_comms.nominal.lifecycle_capability import Unresolved
-from agent_comms.registry.registry_privacy import RegistryPrivacy
+from agent_comms.nominal.field_codec import (
+    GoalId,
+    InputId,
+    RootId,
+    ThreadLookup,
+    TurnId,
+)
 from agent_comms.registry.registry_document import RegistryEntry, RegistrySnapshot
+from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.storage.locked_store import CompleteInputReader, DocumentChange, PublishedProperty
 from agent_comms.storage.typed_table import (
     AttachedPracticeRebuild,

@@ -5,14 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import NullMember, TaggedRecordMember, TaggedUnion
 
 from agent_comms.nominal.field_codec import (
     MessageId,
-    NullMember,
     OrderId,
     RetryDecisionId,
-    TaggedRecordMember,
-    TaggedUnion,
     TurnId,
 )
 

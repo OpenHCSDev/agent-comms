@@ -10,6 +10,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import NullMember, WireOmitDefault
+
 from agent_comms.cli_bridges.harness_delivery_states import (
     DeliveryReceiptChoice,
     ExplicitReceiptChoice,
@@ -24,7 +26,7 @@ from agent_comms.messaging.message_page import DisplayedMessagePage, InboxPage, 
 from agent_comms.messaging.message_reference import MessageReference, NamedMessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.compact_text import compact_format
-from agent_comms.nominal.field_codec import GoalId, NullMember, WireOmitDefault
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_wait_recovery import NoStandbyReview, StandbyReview
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import tool_field
@@ -37,6 +39,7 @@ from agent_comms.transport.tool_request import (
 )
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
+
 
 @dataclass(frozen=True)
 class InboxPageRead(ToolResult):

@@ -33,6 +33,7 @@ override-dependencies = [
     "objectstate",
     "polystore",
     "pycodify",
+    "pyqt-reactive",
     "python-introspect",
     "textual[syntax]",
     "ui-theme",
@@ -48,6 +49,7 @@ nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefacto
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
 polystore = { git = "https://github.com/OpenHCSDev/polystore", branch = "main" }
 pycodify = { git = "https://github.com/OpenHCSDev/pycodify", branch = "main" }
+pyqt-reactive = { git = "https://github.com/OpenHCSDev/PyQT-reactive", branch = "main" }
 python-introspect = { git = "https://github.com/OpenHCSDev/python-introspect", branch = "main" }
 batrachian-toad = { git = "https://github.com/OpenHCSDev/toad", branch = "main" }
 textual = { git = "https://github.com/OpenHCSDev/textual", branch = "main" }

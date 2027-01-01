@@ -17,10 +17,7 @@ from typing import Annotated, ClassVar, Literal, Self
 
 from aiohttp import web
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.coordination.errors import CommandFailure, Refused
-from agent_comms.errors import UnexposedToolError
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
     RecordMember,
@@ -30,6 +27,9 @@ from agent_comms.nominal.field_codec import (
     WireName,
     projected,
 )
+
+from agent_comms.coordination.errors import CommandFailure, Refused
+from agent_comms.errors import UnexposedToolError
 from agent_comms.transport.connector_caller import ConnectorCaller, ConnectorTool
 from agent_comms.transport.mcp_wire import (
     AnsweredCall,

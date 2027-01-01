@@ -1,4 +1,5 @@
 from conftest import rollback_journal_coordination
+
 """Current subscription contract exercised across an actual owner Unix socket."""
 
 import asyncio
@@ -8,15 +9,16 @@ import os
 import sqlite3
 
 import pytest
+from python_introspect.nominal.field_codec import MalformedRecord
 
-from agent_comms.execution.acp import CommsAgent
 from agent_comms.comms import wire
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.owner_protocol import OwnerAnnouncement
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.private_path import PrivateSocketRole

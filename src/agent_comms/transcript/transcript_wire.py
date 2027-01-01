@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, WireOmitDefault, projected
 
 from agent_comms.coordination.errors import ReloadRequired, StaleRevision
 from agent_comms.execution.agent_backend import RuntimeLocation
@@ -37,13 +38,9 @@ from agent_comms.messaging.message_notification import (
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import (
-    ContentExclude,
-    FieldCodec,
-    WireOmitDefault,
-    projected,
-)
+from agent_comms.messaging.sent_message import AssignedSourceIdentity, PublishedSentMessage
+from agent_comms.messaging.sent_reports import ResolvesSentReports, SentReportResolution
+from agent_comms.nominal.field_codec import ContentExclude
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.registry_tables import RegistryRowRevision
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -52,11 +49,7 @@ from agent_comms.registry.thread_text import ThreadParent, ThreadText
 from agent_comms.registry.threads import Thread, ThreadProvenance
 from agent_comms.storage.file_observation import FileObservation
 from agent_comms.transcript.transcript_drafts import TranscriptDraft
-from agent_comms.transcript.transcript_events import TranscriptEvent
-from agent_comms.messaging.sent_message import PublishedSentMessage
-from agent_comms.messaging.sent_reports import ResolvesSentReports
-from agent_comms.messaging.sent_reports import SentReportResolution
-from agent_comms.transcript.transcript_events import SentTranscript
+from agent_comms.transcript.transcript_events import SentTranscript, TranscriptEvent
 
 
 class ResolvedTranscriptSource(ABC):

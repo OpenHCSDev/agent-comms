@@ -1,15 +1,16 @@
 """Resolve the actual saved wire binding through normal native tool discovery."""
 import asyncio
 import json
-from pathlib import Path, PurePosixPath
 import sys
+from pathlib import Path, PurePosixPath
 
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.transport.tool_denial import StorageDenied
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import OperationScope, RemoteOperationScope
 from agent_comms.projects.remote_transport import ColabTransport, RemoteWriteTarget
 from agent_comms.transport.tool_request import ServedRequest
-from agent_comms.transport.tool_denial import StorageDenied
 
 # No provider implementation is imported by this application: the native serving
 # boundary acquires it through its existing declared-tool discovery.

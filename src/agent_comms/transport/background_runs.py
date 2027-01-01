@@ -27,23 +27,23 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, NullMember, PresentMember
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import Terminal
 
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.child_outcome import ExitCodeSummary
 from agent_comms.execution.child_process import (
     BoundedScope,
     OutlivesLauncherLifetime,
-    ResidentManager,
     Platform,
+    ResidentManager,
     SpawnedProcess,
 )
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMember
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import Terminal
 from agent_comms.registry.activity import WakesThreadActivity
 from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -54,7 +54,9 @@ from agent_comms.storage.locked_store import (
     DependentLockedStore,
     DocumentChange,
     DocumentRetirement,
+    RuntimePatternFile,
 )
+from agent_comms.storage.store_files import AtomicFile
 from agent_comms.task_attachments.owner_notices import BackgroundRunNotice
 from agent_comms.transport.branch_files import (
     BackgroundRunFile,
@@ -62,8 +64,6 @@ from agent_comms.transport.branch_files import (
 )
 from agent_comms.transport.bus_context import BusBackedStore, BusContext
 from agent_comms.transport.tool_result import ToolResult
-from agent_comms.storage.locked_store import RuntimePatternFile
-from agent_comms.storage.store_files import AtomicFile
 
 TAIL_BYTES = 2000
 KILL_GRACE = 30.0

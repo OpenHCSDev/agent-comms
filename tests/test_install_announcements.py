@@ -4,12 +4,13 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.bridge_pause import UnobservedBridge
 from agent_comms.cli_support.cli_runtime import build_parser
+from agent_comms.cli_verbs.history import HistoryCliCommand
 from agent_comms.cli_verbs.read_back import BusReadBack
 from agent_comms.cli_verbs.reconcile_stores import StoreDifference
-from agent_comms.cli_verbs.history import HistoryCliCommand
 from agent_comms.errors import RelationViolationError, ThreadNotStoppedError
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestoredRuntime
 from agent_comms.execution.root_runtime import RootRuntimeStore
@@ -17,8 +18,8 @@ from agent_comms.host_services import RestartedService
 from agent_comms.installer.backup import BackupReport, RestoreSpace
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.install_choices import LiveMode, RehearsalMode
-from agent_comms.installer.interpreter_operation import CommandPhase, InstalledProgram, PhaseTiming
 from agent_comms.installer.install_report import InstallReport
+from agent_comms.installer.interpreter_operation import CommandPhase, InstalledProgram, PhaseTiming
 from agent_comms.installer.owner_starts import RefusedOwner, StartedOwner
 from agent_comms.installer.probes.carry import Carried
 from agent_comms.installer.probes.harnesses import InstallResult
@@ -48,7 +49,6 @@ from agent_comms.installer.upgrade_records import (
     Upgrade,
 )
 from agent_comms.messaging.channel_targets import CommsTag
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.registry.registry_document import NoTeamProject

@@ -30,6 +30,8 @@ import zmq
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 from zmqruntime import (
     ControlMessageType,
     EndpointApplication,
@@ -56,13 +58,11 @@ import agent_comms.transport.served_tools.ui_reads  # noqa: F401 - register serv
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.installer.active_route import CommsRoute
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.request import CoreAccess, ToolRequest
 from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import CoreCallFailed
-from agent_comms.nominal.text_digest import TextDigest
 
 logger = logging.getLogger(__name__)
 

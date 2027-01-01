@@ -8,40 +8,57 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    MalformedRecord,
+    NullMember,
+    SingleFieldValue,
+    SnapshotExclude,
+    SubclassUnion,
+    projected,
+)
 
 from agent_comms.coordination.contracts import validate_execution_id
 from agent_comms.coordination.errors import (
-    IdentityConflict,
     CoordinationError,
+    IdentityConflict,
     StaleFence,
     StaleRevision,
 )
 from agent_comms.coordination.execution_states import ExecutionState, OrdinalTransitions
 from agent_comms.coordination.reason_codes import ReasonCode
 from agent_comms.coordination.results import ReplayFact
-from agent_comms.coordination.schema import NoDeleteCoordinatorRow, LifecycleCoordinatorRow
-from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
+from agent_comms.coordination.schema import LifecycleCoordinatorRow, NoDeleteCoordinatorRow
 from agent_comms.coordination.tables.attempts import (
     APPROVED_REPLAY_FACT_MASK,
     AttemptRecord,
 )
+from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.participants import Participants
-from agent_comms.nominal.field_codec import (
-    MalformedRecord,
-    NullMember,
-    SingleFieldValue,
-    SnapshotExclude,
-    SubclassUnion,
-    ThreadLookup,
-    projected,
-)
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.thread_text import AbsentText, DefaultWhenAbsent, GivenText, TextChoice
-from agent_comms.storage.typed_table import AccumulatingBits, Column, ColumnGuard, ForeignKey, FrozenColumn, Generated, GuardedColumns, GuardedInserts, IncrementingColumn, Index, IntegerStorage, MonotoneColumns, NonDecreasing, NonIncreasing, RetainsChildren, TextStorage
+from agent_comms.storage.typed_table import (
+    AccumulatingBits,
+    Column,
+    ColumnGuard,
+    ForeignKey,
+    FrozenColumn,
+    Generated,
+    GuardedColumns,
+    GuardedInserts,
+    IncrementingColumn,
+    Index,
+    IntegerStorage,
+    MonotoneColumns,
+    MutationCapability,
+    NonDecreasing,
+    NonIncreasing,
+    RetainsChildren,
+    RowMutation,
+    SQLiteSchemaObject,
+    TextStorage,
+    TypedTable,
+)
 from agent_comms.waking.errors import ProjectionUnavailableError
-from agent_comms.storage.typed_table import MutationCapability
-from agent_comms.storage.typed_table import RowMutation
-from agent_comms.storage.typed_table import SQLiteSchemaObject
-from agent_comms.storage.typed_table import TypedTable
 
 _ACTIVE_ATTEMPT_COLUMNS: tuple[str, ...] = ("execution_id", "attempt_ordinal", "owner_lookup", "required_active")
 

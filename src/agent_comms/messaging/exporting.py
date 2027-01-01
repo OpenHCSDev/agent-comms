@@ -14,6 +14,12 @@ from pathlib import Path
 from typing import Any, BinaryIO, ClassVar, Literal
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    NullMember,
+    SingleFieldValue,
+    SubclassUnion,
+)
 
 from agent_comms.cli_verbs.cli_result import ToolCliResult
 from agent_comms.errors import ExportDestinationExists
@@ -22,7 +28,6 @@ from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message, StoredWireHistory
 from agent_comms.messaging.read_basis import ChannelDisplayScope, DMDisplayScope
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.registry.registration import Registration
 from agent_comms.storage.store_files import AtomicFile, ExclusiveAtomicFile
 from agent_comms.transport.progress import WireExportObserver, WireExportProgress

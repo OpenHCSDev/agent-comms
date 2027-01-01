@@ -13,12 +13,12 @@ from dataclasses import dataclass, field
 from typing import Annotated
 
 from python_introspect import FieldLabel
+from python_introspect.nominal.configuration_record import ConfigurationRecord
+from python_introspect.nominal.field_codec import Catalog, Description
 
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier, ThinkingLevelField
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.installer.model_listing import CliModelId
-from agent_comms.nominal.configuration_record import ConfigurationRecord
-from agent_comms.nominal.field_codec import Catalog, Description
 from agent_comms.registry.agent_settings_wire import ServiceTierSetting, ThinkingSetting
 
 

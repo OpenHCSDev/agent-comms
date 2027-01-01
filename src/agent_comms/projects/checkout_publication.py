@@ -10,13 +10,14 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import TaggedRecordMember, TaggedUnion
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.execution.context_provenance import Sha256Digest
 from agent_comms.installer.harness_install import replace_link
-from agent_comms.nominal.field_codec import TaggedRecordMember, TaggedUnion
 from agent_comms.projects.checkouts import Checkout, CheckoutMove
 from agent_comms.projects.repo import Repo
 from agent_comms.storage.store_files import StoreGuard
-from agent_comms.nominal.text_digest import TextDigest
 
 
 class PublishingCheckout(Checkout, StoreGuard):

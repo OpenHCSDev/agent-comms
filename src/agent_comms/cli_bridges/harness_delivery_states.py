@@ -13,6 +13,7 @@ from functools import partial
 from typing import TYPE_CHECKING, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.cli_bridges.delivery_outcome import (
     DeliveredOutcome,
@@ -24,13 +25,12 @@ from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_progress import (
     ConsumingProgress,
+    ConsumptionEvidence,
     DeliveryProgress,
     HarnessConsumedProgress,
-    ConsumptionEvidence,
 )
 from agent_comms.nominal.field_codec import TranscriptRecordId
 from agent_comms.storage.recorded_time import Timestamped
-from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.cli_bridges.shared import (

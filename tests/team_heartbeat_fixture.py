@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_digests import OrderEditCountReadings
-from agent_comms.planning.phase_evidence import NominalCensus
+from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.orders import ProgressRead
 from agent_comms.planning.plan_reading import PlanReadings
 from agent_comms.task_attachments.team_pings import TeamDelivery, TeamUpdate, TeamUpdateNotice

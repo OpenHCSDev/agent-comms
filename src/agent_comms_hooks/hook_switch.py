@@ -14,9 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from python_introspect.nominal.field_codec import Argument, SubclassUnion
+
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.installer.harness_install import ClaudeCodeHarness, merge_json
-from agent_comms.nominal.field_codec import Argument, SubclassUnion
 from agent_comms.registry.agent_settings import AgentSettings, default_bus_root
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice

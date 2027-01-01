@@ -8,22 +8,20 @@ from functools import partial
 
 import pytest
 from acp.schema import SessionInfoUpdate
-from agent_comms.execution.acp_extension import GoalChangedUpdate, decode_updates
-from agent_comms.execution.native_child import PiChild
-from agent_comms.execution.pi_durable_backend import PiDurableBackend
-from agent_comms.transport.native_tool_transport import AcpUpdateSink
-from delivery_owner_fixture import canonical_agent
-from goal_owner_fixture import canonical_goal_wire
 from pydantic import BaseModel
+from python_introspect.nominal.field_codec import MalformedRecord
 
 from agent_comms.cli_bridges.runtime_updates import ThreadOutput
 from agent_comms.comms import wire
-from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.acp_extension import GoalChangedUpdate, decode_updates
 from agent_comms.execution.input_drain import UnreadRegistry
+from agent_comms.execution.native_child import PiChild
+from agent_comms.execution.pi_durable_backend import PiDurableBackend
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.transcript_sources import ExternalTranscript
-from agent_comms.execution.turn_phase import IdlePhase, ToolRunningPhase
 from agent_comms.execution.turn_lease import TurnRecord
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord, TurnId
+from agent_comms.execution.turn_phase import IdlePhase, ToolRunningPhase
+from agent_comms.nominal.field_codec import AcpSessionId, TurnId
 from agent_comms.planning.goal_actions import (
     EditGoalAction,
     SetGoalAction,
@@ -38,6 +36,9 @@ from agent_comms.registry.registry_document import RegistryDocument
 from agent_comms.registry.thread_text import GivenThreadText
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.locked_store import GoalWakeFile, RegistryFile
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
+from delivery_owner_fixture import canonical_agent
+from goal_owner_fixture import canonical_goal_wire
 
 
 @dataclass

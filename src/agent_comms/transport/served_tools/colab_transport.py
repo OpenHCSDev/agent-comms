@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from colab_cli.state import StateStore
+from python_introspect.nominal.served_declaration import ServesDeclaration
 
-from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.projects import remote_transport
 from agent_comms.projects.remote_transport import (
     InstalledColabProgram,

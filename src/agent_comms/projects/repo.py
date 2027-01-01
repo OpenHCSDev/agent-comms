@@ -23,9 +23,9 @@ from pydantic import (
     PlainSerializer,
     PlainValidator,
 )
+from python_introspect.nominal.field_codec import FieldCodec, PydanticWireValue
 
 from agent_comms.installer.native_build_inputs import CloneShape, GitLaunch
-from agent_comms.nominal.field_codec import FieldCodec, PydanticWireValue
 from agent_comms.projects.git_errors import (
     FailedGitCommand,
     GitCommandError,

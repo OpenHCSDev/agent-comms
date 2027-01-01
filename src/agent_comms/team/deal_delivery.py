@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.team.prompt_reads import DealtRead, DealtSource, PreparedPrompt, PromptReads
-from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True)

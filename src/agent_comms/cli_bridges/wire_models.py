@@ -15,10 +15,10 @@ from pydantic import (
     TypeAdapter,
 )
 from pydantic._internal._model_construction import ModelMetaclass
+from python_introspect.nominal.field_codec import FieldCodec
 from typing_extensions import TypeForm
 
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import FieldCodec
 
 
 class WireModel(BaseModel):

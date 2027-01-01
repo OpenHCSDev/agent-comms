@@ -15,6 +15,14 @@ from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    FrozenRecordMember,
+    MalformedRecord,
+    TaggedRecordMember,
+    ValueEncoding,
+)
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome, Outcome
 from agent_comms.errors import RelationViolationError
@@ -31,17 +39,11 @@ from agent_comms.messaging.messages import (
 from agent_comms.messaging.projection_source import ProducedRow
 from agent_comms.messaging.task_callbacks import TeamObservation
 from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    FrozenRecordMember,
     HudExclude,
-    MalformedRecord,
     OrderId,
     PublicationExclude,
-    TaggedRecordMember,
     ThreadLookup,
-    ValueEncoding,
 )
-from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.registry.heartbeat_delivery import HeartbeatDelivery, OnHeartbeatDelivery
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -67,6 +69,7 @@ from agent_comms.transport.bus_context import BusContext
 from agent_comms.ui_model.message_category import HeartbeatCategory, MessageCategory
 from agent_comms.ui_model.teammate_state import AwaitingTeam, TeammateState
 from agent_comms_hooks.board import BoardEntry
+
 
 @dataclass(frozen=True)
 class OrderKey:

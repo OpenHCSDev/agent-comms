@@ -18,20 +18,23 @@ from typing import Generic, TypeVar
 
 from acp.schema import AgentMessageChunk, TextContentBlock
 from pydantic import JsonValue
+from python_introspect.nominal.async_types import UnitTask
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.lifecycle_capability import Complete
 
-from agent_comms.execution.controller import SessionUpdateSink
-from agent_comms.execution.pi_payloads import AssistantMessage
-from agent_comms.execution.native_pi import SessionLaunchSource
-from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.controller import SessionUpdateSink
+from agent_comms.execution.native_pi import SessionLaunchSource
+from agent_comms.execution.owner_protocol import ControllerTokenText
 from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
+from agent_comms.execution.pi_payloads import AssistantMessage
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId, MalformedRecord
-from agent_comms.nominal.lifecycle_capability import Complete
+from agent_comms.nominal.field_codec import AcpSessionId, InputId
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateSocketRole
 from agent_comms.team.pi_rule_gate import PiRuleGate
+from agent_comms.transport.native_owner_request import OwnerContextRequest
 from agent_comms.transport.native_tool_call import (
     DuplicateToolCallIdentity,
     NativeToolCall,
@@ -39,10 +42,9 @@ from agent_comms.transport.native_tool_call import (
     ToolOutcomeUnknown,
 )
 from agent_comms.transport.native_tool_mode import OwnerToolConnection, ToolTransportEndpoint
-from agent_comms.transport.native_owner_request import OwnerContextRequest
 from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms_hooks import ToolRefusedError
-from agent_comms.execution.owner_protocol import ControllerTokenText
+
 
 class AcpUpdateSink(SessionUpdateSink):
     """ACP transports wrap the shared fact encoding in their SDK envelope."""

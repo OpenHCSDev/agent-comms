@@ -14,14 +14,14 @@ from typing import ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import handles
 from pydantic import JsonValue
-
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldRepresentation,
     MalformedRecord,
     StructuralRepresentation,
     WireValue,
 )
+
 from agent_comms.projects.change_report import Declaration, FileLine
 
 
@@ -79,7 +79,7 @@ class DeleteCopyDerivation(Derivation, declared_name="delete-copy"):
 
 
 @dataclass(frozen=True)
-class OwnerLine(WireValue):
+class OwnerLine(WireValue[JsonValue]):
     """The declaration a slop citation names as the owner of the restated fact.
 
     A ``file.py:line`` string names a line on main; ``{"created": "file.py:line"}``

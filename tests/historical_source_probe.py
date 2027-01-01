@@ -3,8 +3,9 @@
 import json
 import sys
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.execution.imported_session_metadata import ImportedSessionMetadata
-from agent_comms.nominal.field_codec import FieldCodec
 
 
 def main() -> None:

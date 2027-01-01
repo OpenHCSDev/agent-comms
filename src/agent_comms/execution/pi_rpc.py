@@ -6,12 +6,13 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.sealed import Sealed
+
 from agent_comms.execution.pending_requests import PendingRequest, PendingRequests
 from agent_comms.execution.pi_commands import PiCommand
 from agent_comms.execution.pi_events import PiEvent, Response
 from agent_comms.execution.publication_measurements import WorkCpu
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.nominal.sealed import Sealed
 from agent_comms.transport.owner_connection import JsonlStreamReader
 
 

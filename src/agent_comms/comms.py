@@ -2,38 +2,56 @@
 
 from __future__ import annotations
 
-from agent_comms.context_segments.watcher import WatcherRole
-from agent_comms.execution.agent_backend import HarnessSession, TurnInputAcknowledger
-from agent_comms.execution.context_store import ContextStore
-from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.execution.input_attempt import InputAttempt
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.input_ingress import InputIngressContext
-from agent_comms.execution.input_root_authority import InputLookup
-from agent_comms.execution.turn_context import ContextOwner, NextContextTurn, TurnContext
-from agent_comms.messaging.history_views import HistoryViews
-from agent_comms.messaging.message_notification import CapturedNotificationEvidence
-
+import os
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractContextManager, aclosing
+from dataclasses import dataclass
 from functools import cached_property, partial
 from pathlib import Path
 from typing import ClassVar
 
+from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.cli_verbs.cli_verb import CliBus
+from agent_comms.context_segments.awareness import AwarenessSegment as AwarenessSegment
+from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.agent_backend import HarnessSession, TurnInputAcknowledger
+from agent_comms.execution.config_option import ConfigCatalogSource, ConfigOption
+from agent_comms.execution.context_provenance import OwnerProvenance
+from agent_comms.execution.context_store import ContextStore
+from agent_comms.execution.input_attempt import InputAttempt
+from agent_comms.execution.input_disposition import InputDispositions
+from agent_comms.execution.input_ingress import InputIngressContext
+from agent_comms.execution.input_root_authority import InputLookup
 from agent_comms.execution.owner_lifecycle import OwnerLifecycle
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.transcript_sources import TranscriptSource
+from agent_comms.execution.turn_context import (
+    ContextOwner,
+    InstructionSegment,
+    NextContextTurn,
+    TurnContext,
+)
 from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
 from agent_comms.messaging.agent_inbox import TakenInputStart
 from agent_comms.messaging.channel_management import ChannelManagement
+from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.messaging.message_bus import MessageBus
+from agent_comms.messaging.message_notification import CapturedNotificationEvidence
 from agent_comms.messaging.message_page import InboxPage
 from agent_comms.messaging.message_reference import InboxStart
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.publisher import OwnerPublisher
 from agent_comms.messaging.watched import FileSource
+from agent_comms.planning.goal_history import GoalHistoryEntry
+from agent_comms.planning.goals import GoalPeerChange
+from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.catalog_store import ChannelCatalog
-from agent_comms.registry.peer_relation import PeerRelation
+from agent_comms.registry.peer_relation import PeerRelation, RelationRecord
+from agent_comms.registry.peer_relevance import Informed
+from agent_comms.registry.registration import Registration
 from agent_comms.registry.relationship_store import CollaborationLedger
 from agent_comms.registry.relationships import ThreadRelationships
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
@@ -44,22 +62,7 @@ from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.team.team_comms import TeamComms
 from agent_comms.transcript.transcripts import Transcripts
 from agent_comms.transport.bus_context import BusContext
-from agent_comms.execution.config_option import ConfigCatalogSource
-from agent_comms.execution.config_option import ConfigOption
-from dataclasses import dataclass
-from agent_comms.execution.context_provenance import OwnerProvenance
-from agent_comms.execution.turn_context import InstructionSegment
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.peer_relation import RelationRecord
-import os
-from agent_comms.execution.acp_extension import CoordinationChangedUpdate
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.registry.agent_activity import AgentActivity
-from agent_comms.registry.registration import Registration
-from agent_comms.planning.goal_history import GoalHistoryEntry
-from agent_comms.planning.goals import GoalPeerChange
-from agent_comms.registry.peer_relevance import Informed
-from agent_comms.context_segments.awareness import AwarenessSegment as AwarenessSegment
+
 
 @dataclass(frozen=True)
 class PartnerGoalChange(GoalPeerChange):

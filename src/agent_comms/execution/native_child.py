@@ -11,14 +11,11 @@ from pathlib import Path
 from typing import NoReturn, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.async_types import UnitTask
 
-from agent_comms.execution.pi_payloads import AttestedChild, PiResponseData, StateData
-from agent_comms.execution.process_platform import ProcessState
-from agent_comms.nominal.async_types import UnitTask
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_outcome import ChildOutcome
 from agent_comms.execution.child_process import AttachedChild
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.launch_runtime import INHERITED_ENVIRONMENT
 from agent_comms.execution.native_attestation import NativeAttestation, PendingAttestation
 from agent_comms.execution.native_failures import NativePiUnavailable, NativeRequestFailure
@@ -30,9 +27,12 @@ from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.pending_requests import PendingRequest
 from agent_comms.execution.pi_commands import ExtensionUiResponse, PiCommand
 from agent_comms.execution.pi_events import PiEvent
-from agent_comms.execution.pi_wire import PiOmitted
-from agent_comms.execution.provider_records import ReportedText
+from agent_comms.execution.pi_payloads import AttestedChild, PiResponseData, StateData
 from agent_comms.execution.pi_rpc import PiRpcChannel
+from agent_comms.execution.pi_wire import PiOmitted
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessState
+from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.session_revision import SessionRevision
@@ -41,6 +41,7 @@ from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.private_path import PrivateSocketRole
 from agent_comms.team.deal_delivery import DealDelivery
+
 
 class RetirementState(DeclaredFamily):
     """The shutdown result owns completion, failure and cancellation behavior."""

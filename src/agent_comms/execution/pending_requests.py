@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 
+from python_introspect.nominal.sealed import Sealed
+
 from agent_comms.execution.pi_commands import PiCommand
 from agent_comms.execution.pi_events import Response
 from agent_comms.execution.turn_item import PiRequestKey
-from agent_comms.nominal.sealed import Sealed
+
 
 @dataclass(frozen=True)
 class PendingRequest[Command: PiCommand]:

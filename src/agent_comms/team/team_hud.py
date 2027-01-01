@@ -4,14 +4,25 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Mapping
+from abc import abstractmethod
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
-from typing import Annotated, Self
+from typing import Annotated, ClassVar, Self
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    DisclosedRecord,
+    FieldCodec,
+    MalformedRecord,
+    RecordProblems,
+    SharedJson,
+    WireExclude,
+    WireTransient,
+    projected,
+)
 from rich.text import Text
 
 from agent_comms.cli_bridges.usage_reading import RateLimitReading
@@ -22,31 +33,37 @@ from agent_comms.coordination.service_passes import (
     ServicePassStore,
     ServiceReading,
 )
+from agent_comms.errors import BirthChangedError
 from agent_comms.installer.build_identity import InstalledBuild
-from agent_comms.nominal.field_codec import (
-    DisclosedRecord,
-    FieldCodec,
-    HudExclude,
-    MalformedRecord,
-    PublicationExclude,
-    RecordProblems,
-    WireExclude,
-    WireTransient,
-    projected,
+from agent_comms.messaging.bus import BusReader
+from agent_comms.messaging.messages import Message
+from agent_comms.nominal.field_codec import HudExclude, PublicationExclude
+from agent_comms.planning.goal_actions import (
+    ChokeholdPausedGoalAction,
+    CompliedGoalAction,
+    OwnerInvocable,
 )
-from agent_comms.nominal.shared_json import SharedJson
-from agent_comms.planning.orders import NoCommitProgress, Todo
-from agent_comms.planning.request_reading import RequestWithOrders
+from agent_comms.planning.orders import NoCommitProgress, OwnerRequest, Todo
 from agent_comms.planning.plan_phase_base import Plan, PlanPhase
+from agent_comms.planning.request_reading import RequestWithOrders
+from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
+from agent_comms.registry.threads import Thread
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import JsonDocument
+from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.disclosure_text import (
     HudTone,
     PlainTone,
     ViewFacts,
     ViewSectionFacts,
     ViewTable,
+)
+from agent_comms.task_attachments.owner_notices import (
+    ChokeholdNotice,
+    ChokeholdStatusNotice,
+    EscalationNotice,
+    VibeCheckNotice,
 )
 from agent_comms.task_attachments.team_pings import (
     AlarmDisplay,
@@ -57,7 +74,16 @@ from agent_comms.task_attachments.team_pings import (
     TeamDelivery,
     TeamUpdate,
 )
-from agent_comms.team.standing_rules import HeartbeatFrame
+from agent_comms.team.standing_rules import (
+    BlocksRelease,
+    Degradation,
+    FamilyScan,
+    HeartbeatFrame,
+    OwedAnswer,
+    Sign,
+    UndatedIndependentStandingRule,
+    UndatedStandingRule,
+)
 from agent_comms.team.team_board_selection import AllTeamBoards, TeamBoardSelection
 from agent_comms.team.team_frame_file import TeamBoardFile
 from agent_comms.team.team_hud_records import (
@@ -71,39 +97,10 @@ from agent_comms.team.team_hud_records import (
 )
 from agent_comms.team.team_service import TeamService
 from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.teammate_state import Idle, Moving, NoPendingClock, TeammateState
 from agent_comms_hooks.board import BoardEntry
-from abc import abstractmethod
-from collections.abc import Sequence
-from typing import ClassVar
-from agent_comms.errors import BirthChangedError
-from agent_comms.messaging.bus import BusReader
-from agent_comms.messaging.messages import Message
-from agent_comms.planning.goal_actions import (
-    ChokeholdPausedGoalAction,
-    CompliedGoalAction,
-    OwnerInvocable,
-)
-from agent_comms.planning.orders import OwnerRequest
-from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.threads import Thread
-from agent_comms.storage.recorded_time import RecordedEventTime
-from agent_comms.task_attachments.owner_notices import (
-    ChokeholdNotice,
-    ChokeholdStatusNotice,
-    EscalationNotice,
-    VibeCheckNotice,
-)
-from agent_comms.team.standing_rules import (
-    BlocksRelease,
-    Degradation,
-    OwedAnswer,
-    Sign,
-    FamilyScan,
-    UndatedIndependentStandingRule,
-    UndatedStandingRule,
-)
-from agent_comms.transport.tool_result import ToolResult
+
 
 class Escalation(OwedAnswer, declared_name=None):
     """An answer owed to an escalation itself. Ignoring one is the chokehold's signal."""

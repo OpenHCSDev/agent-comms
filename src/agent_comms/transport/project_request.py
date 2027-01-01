@@ -5,7 +5,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Self
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_presentation import LiveThreadOwnerBinding
 from agent_comms.registry.threads import Thread

@@ -5,8 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
+from python_introspect.nominal.field_codec import (
+    NullMember,
+    RecordMember,
+    SubclassUnion,
+    WireName,
+)
+
 from agent_comms.execution.turn_context import InstructionFile, ReplyRouteSegment
-from agent_comms.nominal.field_codec import NullMember, RecordMember, SubclassUnion, WireName
 from agent_comms.planning.goal_execution import GoalExecution
 from agent_comms.registry.thread_text import ThreadText
 

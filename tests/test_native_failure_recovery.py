@@ -11,6 +11,7 @@ from typing import NamedTuple
 
 import pytest
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict
@@ -18,19 +19,18 @@ from agent_comms.coordination.owner_fence import prepare_fence_token
 from agent_comms.coordination.tables.executions import WireOrigin
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.fresh_private_session import create_fresh_private_session
-from agent_comms.execution.private_send_claim import PrivateSendClaim
-from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
+from agent_comms.execution.private_send_claim import PrivateSendClaim
 from agent_comms.execution.private_send_stage import TriageNativeSend
 from agent_comms.execution.selected.actions import CodingSelectedAction, NoSelectedWritePlans
 from agent_comms.execution.selected.participant import SelectedParticipant
-from agent_comms.execution.selected.turn import SelectedRequest
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.selected.turn import (
     SelectedAttempt,
     SelectedPrompt,
+    SelectedRequest,
 )
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.execution.thread_launch import ThreadLaunch
 from conftest import accept_initial, publish_initial
 from native_proof_cases import append_input_entry, recorded_context, write_proof_rows
 from test_coordinated_runtime import _root, tmp_path  # noqa: F401

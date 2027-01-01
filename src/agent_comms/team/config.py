@@ -8,13 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AbsolutePathText,
     DeclaredWireType,
     FieldCodec,
     NullMember,
     SubclassUnion,
 )
+
 from agent_comms.projects.repo import Repo, RepositorySelection
 from agent_comms.projects.repository_name import RepositoryName
 

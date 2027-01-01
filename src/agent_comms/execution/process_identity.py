@@ -30,11 +30,9 @@ from agent_comms.execution.process_platform import (
 
 IS_POSIX: Final[bool] = os.name == "posix"
 STOP_SIGNALS: Final[tuple[signal.Signals, ...]] = (signal.SIGTERM, signal.SIGINT)
+from python_introspect.nominal.field_codec import NullMember, WireRequired
+
 from agent_comms.execution.host_platform import AndroidHostFilesystem
-from agent_comms.nominal.field_codec import (
-    NullMember,
-    WireRequired,
-)
 from agent_comms.registry.thread_identity import ThreadIncarnation, ThreadRole
 
 STOP_GRACE_SECONDS = 2.0

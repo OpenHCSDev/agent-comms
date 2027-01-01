@@ -6,6 +6,9 @@ from contextlib import ExitStack, closing
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Unresolved
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
@@ -31,9 +34,7 @@ from agent_comms.execution.input_key import (
 )
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.reported_turn import ReportedTurn
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId, TurnId
-from agent_comms.nominal.lifecycle_capability import Unresolved
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import GoalId, InputId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import (

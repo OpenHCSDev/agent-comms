@@ -6,6 +6,8 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.native_entries import SessionEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
@@ -15,7 +17,6 @@ from agent_comms.execution.native_session_files import (
     PrivateSession,
 )
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.storage.private_path import PrivateFileRole
 
 

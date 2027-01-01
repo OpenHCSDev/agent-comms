@@ -19,6 +19,7 @@ from string import Formatter
 from typing import Annotated, ClassVar, Iterator, Self
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, PathText
 
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.installer.active_route import (
@@ -30,7 +31,6 @@ from agent_comms.installer.active_route import (
 )
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.installer.route_publication import ActiveRoutePublisher
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, PathText
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.file_observation import (
     DocumentBytes,

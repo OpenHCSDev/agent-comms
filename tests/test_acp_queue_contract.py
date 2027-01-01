@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from acp import RequestError
 from acp.schema import TextContentBlock
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError
@@ -43,8 +44,12 @@ from agent_comms.execution.turn_input_source import (
     OwnerOriginalInput,
     RoutedOriginalInput,
 )
-from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId, TurnId
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import (
+    AcpSessionId,
+    InputId,
+    RootId,
+    TurnId,
+)
 from agent_comms.planning.goal_authority import NoGoalAuthority
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import (

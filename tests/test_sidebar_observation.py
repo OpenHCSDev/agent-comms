@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import fields, replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.channel_targets import IncarnationThreadTarget, ThreadTarget
@@ -20,11 +21,9 @@ from agent_comms.messaging.display_references import (
     ThreadDisplayReference,
 )
 from agent_comms.messaging.history_source import HistorySource
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.registry_document import HistoricalRootPurpose
+from agent_comms.registry.registry_document import HistoricalRootPurpose, ThreadRows
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.registry.registry_document import ThreadRows
 from agent_comms.registry.thread_status import (
     RunningThreadStatus,
     StoppedThreadStatus,

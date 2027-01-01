@@ -11,6 +11,13 @@ from urllib.parse import quote
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    WireBind,
+    WireOmitDefault,
+    projected,
+)
 
 from agent_comms.execution.history_view import Dated
 from agent_comms.execution.imported_messages import (
@@ -37,28 +44,7 @@ from agent_comms.messaging.routing import (
     TurnRouting,
 )
 from agent_comms.nominal.compact_text import CompactText
-
-
-class ReadsPublishedMessages(ABC):
-    @abstractmethod
-    def sent_messages(self, references: Iterable[MessageReference]) -> dict[MessageReference, Message]: ...
-
-
-class SpokenTextWire:
-    """Wire records or messages that may carry visible assistant words; most carry none."""
-
-    def said(self) -> tuple[str, ...]:
-        """What the model said to its reader here; most records carry none."""
-        return ()
-from agent_comms.nominal.field_codec import (
-    ActivityExclude,
-    FieldCodec,
-    MalformedRecord,
-    ToolCallId,
-    WireBind,
-    WireOmitDefault,
-    projected,
-)
+from agent_comms.nominal.field_codec import ActivityExclude, ToolCallId
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
 from agent_comms.transport import tool_declaration
 from agent_comms.ui_model.message_category import (
@@ -71,6 +57,21 @@ from agent_comms.ui_model.message_category import (
     ToolCategory,
     UserCategory,
 )
+
+
+class ReadsPublishedMessages(ABC):
+    @abstractmethod
+    def sent_messages(
+        self, references: Iterable[MessageReference]
+    ) -> dict[MessageReference, Message]: ...
+
+
+class SpokenTextWire:
+    """Wire records or messages that may carry visible assistant words; most carry none."""
+
+    def said(self) -> tuple[str, ...]:
+        """What the model said to its reader here; most records carry none."""
+        return ()
 
 
 @dataclass(frozen=True, kw_only=True)

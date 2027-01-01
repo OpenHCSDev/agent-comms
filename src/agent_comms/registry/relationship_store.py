@@ -6,13 +6,13 @@ from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Literal
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal import field_codec
 
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import DeliveryScope
-from agent_comms.nominal import field_codec
 from agent_comms.nominal.field_codec import GoalId, ThreadLookup
 from agent_comms.registry.peer_relation import RelationRecord, RelationRevision
 from agent_comms.registry.peer_relevance import (
@@ -22,8 +22,8 @@ from agent_comms.registry.peer_relevance import (
 )
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.shadow_case import ShadowCase, UnselectedShadowCase
 from agent_comms.registry.relationship_file import RelationshipFile
+from agent_comms.registry.shadow_case import ShadowCase, UnselectedShadowCase
 from agent_comms.registry.shared_ledger import SharedLedger
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.thread_owned_state import ThreadOwnedState

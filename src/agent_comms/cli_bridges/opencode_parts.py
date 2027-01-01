@@ -6,6 +6,7 @@ from abc import abstractmethod
 from typing import ClassVar, Literal
 
 from pydantic import ConfigDict, Field, JsonValue, model_validator
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, WireHeader
 from agent_comms.cli_bridges.runtime_updates import (
@@ -27,10 +28,7 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
     TurnPhase,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    ToolCallId,
-)
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,

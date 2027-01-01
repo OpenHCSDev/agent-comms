@@ -19,11 +19,13 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.installer.backup import bus_files
 from agent_comms.installer.commands import InstallCommands
+from agent_comms.installer.core_stamp import WheelStamp
 from agent_comms.installer.interpreter_operation import InstalledProgram
 from agent_comms.installer.probes.native import PrepareProducerDigestsProbe
 from agent_comms.installer.runtime_home import TestHome
@@ -40,7 +42,7 @@ from agent_comms.installer.upgrade_records import (
 )
 from agent_comms.messaging.history_result import ChannelHistoryPageResult
 from agent_comms.messaging.messages import Message, TeamUpdatePosition, ThreadLookup
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.package_stamp import CheckoutStamp
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout, ScratchCheckout
 from agent_comms.registry.registry_store import RegistryStore
@@ -49,8 +51,6 @@ from agent_comms.storage.locked_store import LiveFilesRequest
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.storage.typed_table import ReconciledFile
 from conftest import declare_test_bus, publish_initial
-from agent_comms.installer.core_stamp import WheelStamp
-from agent_comms.package_stamp import CheckoutStamp
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 

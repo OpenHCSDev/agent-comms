@@ -12,6 +12,14 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    WireAbsentNone,
+    WireName,
+    WireOmitDefault,
+    WireTransient,
+)
 
 from agent_comms.execution import agent_events as events
 from agent_comms.execution.agent_backend import BackendQuery
@@ -23,6 +31,7 @@ from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeContextProof, NativeInputCommit
 from agent_comms.execution.native_pi import NativePiRpcLaunch
+from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.pi_payloads import (
     CompactionData,
     EmptyData,
@@ -36,24 +45,15 @@ from agent_comms.execution.pi_payloads import (
     SteeringInterruptData,
     UnknownData,
 )
-from agent_comms.execution.session_revision import SessionRevision
-from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.pi_wire import PiOmitted, PiRequestId, RequestId
 from agent_comms.execution.provider_records import ReportedText
+from agent_comms.execution.session_revision import SessionRevision
 from agent_comms.execution.turn_context import InputContributionCoordinates, SegmentManifest
 from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_inbox import InputRequest, StreamingInputPolicy
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    MalformedRecord,
-    WireAbsentNone,
-    WireName,
-    WireOmitDefault,
-    WireTransient,
-)
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 
 if TYPE_CHECKING:

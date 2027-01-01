@@ -14,10 +14,10 @@ import pytest
 from objectstate import ScopeKey
 from python_introspect.choices import declared_annotation_choices
 from python_introspect.jsonable import RegisteredClassChoices, registered_class_from_key
+from python_introspect.nominal.field_codec import FieldCodec
+from tests.conftest import ui_core_read
 
 from agent_comms.cli_verbs.new import NewThreadCliCommand
-from agent_comms.execution.process_identity import NO_PROCESS
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.pi_vocabulary import (
     HighThinkingLevel,
     LowThinkingLevel,
@@ -25,15 +25,15 @@ from agent_comms.execution.pi_vocabulary import (
     ServiceTier,
     ThinkingLevelField,
 )
+from agent_comms.execution.process_identity import NO_PROCESS
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.cli_model_settings import (
     CliModelSettings,
     ReasoningPreference,
     ServiceTierPreference,
 )
 from agent_comms.installer.harness_install import InstalledHarness
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.workspace_settings import ExecutionSettings, TeamBoardSettings, WorkspaceSettings
 from agent_comms.registry.agent_settings import (
     AgentSettings,
     setting_groups,
@@ -64,8 +64,19 @@ from agent_comms.registry.thread_settings import (
     ContextEditPolicy,
     ThreadSettings,
 )
-from agent_comms.registry.threads import ExternalThread, ForkThread, NativeThread, ServiceThread, SubagentThread
 from agent_comms.registry.thread_status import StoppedThreadStatus
+from agent_comms.registry.threads import (
+    ExternalThread,
+    ForkThread,
+    NativeThread,
+    ServiceThread,
+    SubagentThread,
+)
+from agent_comms.registry.workspace_settings import (
+    ExecutionSettings,
+    TeamBoardSettings,
+    WorkspaceSettings,
+)
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.team.pi_rule_gate import PiThreadGate
 from agent_comms.team.rule_deal import (
@@ -81,7 +92,6 @@ from agent_comms.transport.tools.settings_tools import (
     CommsAgentSettingsTool,
     CommsSetAgentSettingsTool,
 )
-from tests.conftest import ui_core_read
 
 
 def test_scope_keys_match_objectstate_scope_key_contract() -> None:

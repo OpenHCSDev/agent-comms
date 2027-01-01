@@ -3,10 +3,24 @@
 from __future__ import annotations
 
 import multiprocessing
+import signal
+import time
 from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 from multiprocessing.context import BaseContext
 from pathlib import Path
+
+import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from tests.conftest import declare_test_bus
+
+from agent_comms.comms import Comms, wire
+from agent_comms.messaging.message_page import PageBounds
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.threads import NativeThread
+from agent_comms.transport.connector import ConnectorServeModelTool, ModelServed
+from agent_comms_hooks import ToolRefusedError
+from bus_history import read_history
 from concurrency_workers import (
     _claim_thread,
     _register_thread,
@@ -14,21 +28,7 @@ from concurrency_workers import (
     _send_messages,
     _write_runtime_state,
 )
-from agent_comms.comms import wire
-from agent_comms.messaging.message_page import PageBounds
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from bus_history import read_history
 from conftest import installed_comms
-import signal
-import time
-import pytest
-from agent_comms.comms import Comms
-from agent_comms.transport.connector import ConnectorServeModelTool, ModelServed
-from agent_comms_hooks import ToolRefusedError
-from tests.conftest import declare_test_bus
-
 
 # --- test_concurrency.py ---
 

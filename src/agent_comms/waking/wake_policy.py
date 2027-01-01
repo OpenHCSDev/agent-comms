@@ -8,11 +8,12 @@ from enum import StrEnum
 from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.lifecycle_capability import Active, LifecycleCapability
 
 from agent_comms.coordination.errors import CoordinationError, IdentityConflict
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
-from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup
-from agent_comms.nominal.lifecycle_capability import Active, LifecycleCapability
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.storage.typed_table import sql_literal
 from agent_comms.waking.source_proof_requirement import (
     FullSourceProof,

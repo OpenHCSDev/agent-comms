@@ -14,8 +14,10 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, Self
 
-from agent_comms.execution.process_platform import ProcessIdentity, ProcessPlatform
-from agent_comms.nominal.async_types import UnitFuture
+from python_introspect.nominal.async_types import UnitFuture
+from python_introspect.nominal.field_codec import FieldCodec, JsonValue, WireName
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_arguments import ModelProvider, SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
@@ -23,12 +25,11 @@ from agent_comms.execution.native_input_proof import NativeInputProof
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.pi_counts import PiCount
-from agent_comms.nominal.field_codec import FieldCodec, JsonValue, WireName
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessPlatform
 from agent_comms.storage.locked_store import DurableFile, PatternFile
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms_hooks.process_claim import ProcessSingleton
-from agent_comms.nominal.text_digest import TextDigest
 
 
 class SessionFiles:

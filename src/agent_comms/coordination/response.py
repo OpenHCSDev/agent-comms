@@ -15,10 +15,14 @@ current owner fence, but never creates an absent row or manufactures owner loss.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from abc import abstractmethod
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import Type
+
+from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.coordination.attempt_states import SucceededAttempt
 from agent_comms.coordination.cohort_schema import ClaimBatchAcknowledgements, CohortTable
@@ -31,8 +35,12 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.obligation_states import PublishedResponse, PublishingResponse
 from agent_comms.coordination.owner_fence import OwnerFence
-from agent_comms.coordination.response_acknowledgement import canonical_publication_key
 from agent_comms.coordination.reason_codes import NoReasonCode
+from agent_comms.coordination.response_acknowledgement import (
+    KeyedResponseAcknowledgement,
+    canonical_publication_key,
+    public_envelope_digest,
+)
 from agent_comms.coordination.results import AlreadyApplied, Applied
 from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
@@ -45,8 +53,13 @@ from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.registry_identity_rules import RunningTurnRegistryCheck
+from agent_comms.messaging.audience_manifest import AudiencedMessage, freeze_audience
+from agent_comms.messaging.bus import KeyedPrivateRecord
+from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_bus import MessageBus
+from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import (
     ConversationRole,
     InfoKind,
@@ -55,28 +68,14 @@ from agent_comms.messaging.messages import (
     MessageRole,
 )
 from agent_comms.messaging.publisher import ResponseWrites
+from agent_comms.messaging.wake import MessageControl, OrdinaryControl, resolve_wake_cohort
 from agent_comms.nominal.field_codec import MessageId, ThreadLookup
-from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.typed_table import SqlValue, TypedRow
-from dataclasses import replace
-from agent_comms.nominal.text_digest import TextDigest
-from agent_comms.coordination.response_acknowledgement import (
-    KeyedResponseAcknowledgement,
-    public_envelope_digest,
-)
-from agent_comms.messaging.audience_manifest import freeze_audience
-from agent_comms.messaging.bus import KeyedPrivateRecord
-from agent_comms.messaging.bus_publication import Delivered
-from agent_comms.messaging.frozen_recipient import FrozenRecipient
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.wake import OrdinaryControl
-from abc import abstractmethod
-from metaclass_registry.declared_family import DeclaredFamily
-from agent_comms.messaging.audience_manifest import AudiencedMessage
-from agent_comms.messaging.wake import MessageControl, resolve_wake_cohort
 from agent_comms.waking.wake_policy import MessageAudience, RecipientDecision, WakeDecision
+
 
 def unattempted_response_dispatches(
     store: Coordination, bus: MessageBus, snapshot: RecoverySnapshot,

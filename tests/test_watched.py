@@ -9,18 +9,17 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, WatchPaths
 
 from agent_comms.comms import wire
 from agent_comms.errors import UnresolvedAttemptError
 from agent_comms.messaging.bus import Bus, PublicRecord
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.storage.native_changes import FileLifetimeSource
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, GoalWaitId, WatchPaths
+from agent_comms.nominal.field_codec import GoalId, GoalWaitId
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import Generation, StorageUncertainError
-from agent_comms.planning.goal_waits import GoalWaitTarget
-from agent_comms.planning.goal_waits import GoalWaits, RecordedGoalWait
+from agent_comms.planning.goal_waits import GoalWaits, GoalWaitTarget, RecordedGoalWait
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.reply_preparation import (
@@ -34,6 +33,7 @@ from agent_comms.registry.reply_preparation import (
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import RegistryFile, SQLiteStorage
+from agent_comms.storage.native_changes import FileLifetimeSource
 
 
 @pytest.fixture

@@ -7,8 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Self
 
+from python_introspect.nominal.field_codec import PathText
+
 from agent_comms.comms import Comms
-from agent_comms.nominal.field_codec import PathText
 from agent_comms.planning.pull_requests import PullRequestLink
 from agent_comms.projects.commit_graph import UnpushedHead
 from agent_comms.projects.repository_name import RepositoryName
@@ -23,6 +24,7 @@ from agent_comms.team.standing_rules import (
     UndatedStandingRule,
 )
 from agent_comms.ui_model.teammate_state import TeammateState
+
 
 @dataclass(frozen=True)
 class UnpushedBranch(HeldOrderBranchRule):

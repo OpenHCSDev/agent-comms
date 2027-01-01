@@ -9,10 +9,10 @@ from typing import ClassVar, Literal
 from urllib.error import HTTPError
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.execution.working_memory_disclosure import DisclosureState
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.working_memory.working_memory_labels import (
     Classified,
     JevUsage,

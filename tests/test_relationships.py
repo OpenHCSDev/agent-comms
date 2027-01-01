@@ -4,20 +4,23 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.comms import wire
 from agent_comms.messaging.display_order import LastActivityThreadSort
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.relationship_store import SortableRelationshipGroup, UnavailableEntry
 from agent_comms.registry.relationships import (
+    AddRelationshipEdit,
     ChildrenRelationshipGroup,
     CollaboratingRelationshipGroup,
     InboundRelationshipGroup,
     OutboundRelationshipGroup,
     ParentRelationshipGroup,
     RelationshipEdit,
+    RemoveRelationshipEdit,
+    UpdateRelationshipEdit,
 )
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.thread_text import ForkedParent, NoParent
@@ -26,7 +29,6 @@ from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_invocation import invoke_tool
 from bus_history import read_history
 from conftest import installed_comms
-from agent_comms.registry.relationships import AddRelationshipEdit, UpdateRelationshipEdit, RemoveRelationshipEdit
 
 
 def add_peer(root, peer):

@@ -3,7 +3,9 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 
-from agent_comms.nominal.field_codec import GoalId, NullMember, RecordMember, SubclassUnion
+from python_introspect.nominal.field_codec import NullMember, RecordMember, SubclassUnion
+
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_states import GoalState
 
 

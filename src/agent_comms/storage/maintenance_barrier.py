@@ -19,13 +19,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.send_outcome import GrantedSend, HeldSend
-from agent_comms.nominal.field_codec import (
-    ClaimId,
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,
@@ -33,7 +27,13 @@ from agent_comms.nominal.field_codec import (
     SubclassUnion,
     WireOmitDefault,
 )
-from agent_comms.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle import LifecycleState
+
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.send_outcome import GrantedSend, HeldSend
+from agent_comms.nominal.field_codec import ClaimId
 from agent_comms.storage.file_observation import FileObservation, FileRevision
 from agent_comms.storage.locked_store import DurableFile, LockedStore, RegistryFile, WrittenFile
 from agent_comms.storage.private_path import PrivateFileRole

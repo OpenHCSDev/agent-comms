@@ -7,9 +7,10 @@ from dataclasses import dataclass, replace
 from inspect import isabstract
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_words import (
     StrikeReason,
@@ -51,14 +52,6 @@ from agent_comms.team import judge, order
 from agent_comms.team.board_actions import BoardActionApplied, BoardActionOffer
 from agent_comms.team.heartbeat_subjects import TeamHistory
 from agent_comms.team.standing import DeliveryAwaitingJudgement
-from agent_comms.team.team_hud import (
-    CodexUsage,
-    TeamBoardPublicationStore,
-    TeamHud,
-    TeamPlan,
-    UnreadableUsage,
-)
-from agent_comms.team.team_hud import OverloadDegradation
 from agent_comms.team.standing_rules import (
     HeadReviewTimerUp,
     LinkedUnreviewedHead,
@@ -66,8 +59,16 @@ from agent_comms.team.standing_rules import (
     ReviewTimerUp,
     StandingRule,
 )
-from agent_comms.transport.tool_caller import ForkCaller, HumanCaller, PeerCaller, ThreadCaller
+from agent_comms.team.team_hud import (
+    CodexUsage,
+    OverloadDegradation,
+    TeamBoardPublicationStore,
+    TeamHud,
+    TeamPlan,
+    UnreadableUsage,
+)
 from agent_comms.transport.served_tools.orders import ServedCommsBoardActionTool
+from agent_comms.transport.tool_caller import ForkCaller, HumanCaller, PeerCaller, ThreadCaller
 from agent_comms_hooks import ToolRefusedError
 from github_fixture import GitHubFixture
 from team_heartbeat_fixture import capture_frame

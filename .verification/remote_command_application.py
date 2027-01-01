@@ -1,36 +1,42 @@
 """Exercise native command admission on a new private Core bus, without contacting a provider."""
 import asyncio
-from dataclasses import replace
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import sys
 import time
+from dataclasses import replace
+from pathlib import Path
 from uuid import uuid4
 
+from agent_comms.transport.tool_denial import StorageDenied
 from colab_cli.state import SessionState, StateStore
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.comms import wire
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import (
-    CorrectOperationScopeTodo, EventTime, OperationScope, PendingProblemOrder,
-    ProblemCommand, RemoteCommandOperationScope, RemoteOperationScope,
+    CorrectOperationScopeTodo,
+    EventTime,
+    OperationScope,
+    PendingProblemOrder,
+    ProblemCommand,
+    RemoteCommandOperationScope,
+    RemoteOperationScope,
 )
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.transport.served_tools.colab_transport import ColabTransport
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.shell_effects import shell_storage_effects
 from agent_comms.projects.storage_projection import StorageProjection
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.threads import NativeThread
 from agent_comms.team.order import Team
+from agent_comms.transport.served_tools.colab_transport import ColabTransport
 from agent_comms.transport.tool_caller import PeerCaller
-from agent_comms.transport.tool_denial import StorageDenied
 from agent_comms.transport.tools.order_commands import CommsTodoCreateTool
 
 root = Path(__file__).resolve().parent / 'remote-command-application' / uuid4().hex

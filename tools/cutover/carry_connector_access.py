@@ -4,16 +4,16 @@ Only this explicit installer step accepts the retired split access/thread format
 The running ConnectorStore has one format and no compatibility decoder.
 """
 
-from dataclasses import dataclass, field
 from abc import abstractmethod
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.storage.locked_store import FileResource, RootFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.transport.connector_store import (

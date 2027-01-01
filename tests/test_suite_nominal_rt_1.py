@@ -1,23 +1,16 @@
 """Consolidated nominal behavioral regression suite (4 modules, 17 tests)."""
 
-import subprocess
-import pytest
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.planning.orders import (
-    PullRequests,
-    UnmergedListedPullRequest,
-)
-from agent_comms.projects.repository_name import READ_ATTEMPTS, READ_TIMEOUT_SECONDS, RepositoryName
-from github_fixture import GitHubFixture
-from collections.abc import MutableMapping
-from dataclasses import dataclass
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.storage.row_mapping import RowMapping
-from agent_comms.team.team_hud import OverloadDegradation
 import asyncio
+import subprocess
+from collections.abc import MutableMapping
 from copy import deepcopy
 from dataclasses import dataclass, field, fields, replace
 from pickle import dumps, loads
+
+import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome
 from agent_comms.execution.input_root_authority import DeliversInput
 from agent_comms.installer.build_identity import (
@@ -26,10 +19,15 @@ from agent_comms.installer.build_identity import (
     RecordedBuildIdentity,
 )
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.planning.order_runs import ApplicationOrderRun, MechanicalOrderRun
+from agent_comms.planning.orders import (
+    PullRequests,
+    UnmergedListedPullRequest,
+)
+from agent_comms.projects.repository_name import READ_ATTEMPTS, READ_TIMEOUT_SECONDS, RepositoryName
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.recorded_time import RecordedEventTime
+from agent_comms.storage.row_mapping import RowMapping
 from agent_comms.task_attachments import team_pings
 from agent_comms.task_attachments.team_pings import (
     Ping,
@@ -40,12 +38,13 @@ from agent_comms.task_attachments.team_pings import (
 )
 from agent_comms.team.heartbeat_subjects import TeamHistory, TeammateSubject
 from agent_comms.team.standing_rules import OrderlessUnreviewedHead
+from agent_comms.team.team_hud import OverloadDegradation
 from agent_comms.ui_model.teammate_state import (
     AwaitingApplicationRun,
     DeliveredUnclosed,
     TeammateState,
 )
-
+from github_fixture import GitHubFixture
 
 # --- test_repository_name.py ---
 

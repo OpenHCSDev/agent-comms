@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.errors import MissingSourceLine
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -20,7 +21,6 @@ from agent_comms.messaging.messages import (
     QuestionKind,
 )
 from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.projects.change_report import ChangedFact, ChangeReport, FileLine, OrderRoots
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repository_name import RepositoryName

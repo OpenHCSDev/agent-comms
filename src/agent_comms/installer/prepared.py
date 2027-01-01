@@ -4,12 +4,13 @@ import json
 import sys
 from dataclasses import dataclass
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.installer.bootstrap import BuiltRuntime, install_stop_handlers
 from agent_comms.installer.install_report import InstallReport
 from agent_comms.installer.launch import InstallRun
 from agent_comms.installer.refusals import UpgradeRefused
-from agent_comms.nominal.field_codec import FieldCodec
 
 
 @dataclass(frozen=True)

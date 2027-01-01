@@ -1,28 +1,33 @@
 """Correct mistaken completion through the public problem operation, retaining its work."""
-from conftest import team_on_root
 import os
 from dataclasses import replace
 
 import pytest
-from agent_comms.transport.tools.order_commands import CommsChangeProblemTool, CommsOrderDoneTool
-from agent_comms_hooks import ToolRefusedError
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.errors import TodoError
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.runtime_record import ToadPackage
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning import orders
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
 from agent_comms.planning.orders import (
-    ChangeTodoState, DoneTodoState, OpenTodoState, PendingProblemOrder,
-    RestoreHolderTodo, TriageScope, WithdrawTodo,
+    ChangeTodoState,
+    DoneTodoState,
+    OpenTodoState,
+    PendingProblemOrder,
+    RestoreHolderTodo,
+    TriageScope,
+    WithdrawTodo,
 )
 from agent_comms.planning.pull_requests import PullRequestLink
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.storage.recorded_time import RecordedEventTime
+from agent_comms.transport.tools.order_commands import CommsChangeProblemTool, CommsOrderDoneTool
+from agent_comms_hooks import ToolRefusedError
+from conftest import team_on_root
 from test_todos import order, order_pr
 
 pytest_plugins = ("test_todos",)

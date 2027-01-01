@@ -1,8 +1,6 @@
 """Shared Core inbox delivery and process lifetime for external CLI adapters."""
 from __future__ import annotations
 
-from agent_comms.storage.private_path import PrivateSocketRole
-
 import argparse
 import asyncio
 import inspect
@@ -10,13 +8,13 @@ import io
 import json
 import os
 import secrets
-import sqlite3
 import shlex
+import sqlite3
 import sys
 import time
 import traceback
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from contextlib import (
     AbstractContextManager,
     ExitStack,
@@ -30,31 +28,39 @@ from datetime import datetime
 from functools import cached_property, partial
 from pathlib import Path
 from typing import (
-    Annotated, ClassVar, Generic, Literal, Self, TextIO, TypeVar, cast, get_args,
+    Annotated,
+    ClassVar,
+    Generic,
+    Literal,
+    Self,
+    TextIO,
+    TypeVar,
+    cast,
+    get_args,
     get_origin,
 )
 
 from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_validator
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.async_types import UnitTask
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, PathText
 
-from agent_comms.execution.agent_backend import HarnessSession
-from agent_comms.execution.input_root_authority import DeliversInput
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.cli_protocol import CoreError, DeliveryAwareWire, TaggedWire
-from agent_comms.cli_bridges.runtime_updates import EarlierItems
 from agent_comms.cli_bridges.delivery_outcome import (
     EmittedOutcome,
+    FilteredOutcome,
     Outcome,
     UnconfirmedOutcome,
 )
+from agent_comms.cli_bridges.goal_semantics import ExternalGoalHarness, InboxGoalHarness
 from agent_comms.cli_bridges.harness_delivery_states import (
+    MismatchedMonitor,
     MonitorEvidence,
     ObservedBridgeInput,
     ObservedMonitor,
     TakingLedger,
 )
-from agent_comms.cli_bridges.goal_semantics import ExternalGoalHarness, InboxGoalHarness
 from agent_comms.cli_bridges.monitor import (
     BRIDGE_FAILURES,
     AttachForkMonitor,
@@ -71,6 +77,7 @@ from agent_comms.cli_bridges.monitor import (
     read_monitor,
 )
 from agent_comms.cli_bridges.runtime_updates import (
+    EarlierItems,
     HiddenItem,
     ReplyingThreadOutput,
     RuntimeUpdate,
@@ -83,22 +90,32 @@ from agent_comms.cli_bridges.session_watch import (
     WatchClaim,
     WatchRecord,
 )
-from agent_comms.cli_bridges.watch_lines import MonitorLines
+from agent_comms.cli_bridges.watch_lines import IncomingHeader, MonitorLines
 from agent_comms.cli_bridges.wire_models import WireModel, WireReference
 from agent_comms.cli_verbs.declared_verb import DeclaredOptions
 from agent_comms.cli_verbs.send_request import SendRequest
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.errors import (
+    CoordinationBeginUnavailable,
+    CoordinationReadUnavailable,
+    DeferredRead,
+)
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
+from agent_comms.execution.host_platform import HostPlatform
+from agent_comms.execution.input_root_authority import DeliversInput
 from agent_comms.execution.launch_runtime import LaunchRuntime, RunningSource
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_item import NoSourceTurn, SourceTurn
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
-from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_tables import MessageIdentitySource
+from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_reference import (
     BridgeBeginning,
     BridgePosition,
@@ -108,15 +125,9 @@ from agent_comms.messaging.message_reference import (
 )
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    MessageId,
-    PathText,
-    ThreadLookup,
-)
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.cli_identity import ReportedCliIdentity
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_status import (
@@ -125,13 +136,13 @@ from agent_comms.registry.thread_status import (
     ThreadStatus,
 )
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
-from agent_comms.registry.cli_identity import ReportedCliIdentity
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.storage.locked_store import FilesRequest, RegistryFile, SQLiteFile
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
 from agent_comms.storage.private_path import (
     PrivateDirectoryRole,
     PrivateFileRole,
+    PrivateSocketRole,
     TrustedAncestorRole,
 )
 from agent_comms.storage.store_files import ExclusiveDirectoryAtomicFile
@@ -148,17 +159,7 @@ from agent_comms.storage.typed_table import (
 )
 from agent_comms.transport.tool_declaration import ContextRows
 from agent_comms_hooks.watch import SessionCommandError
-from agent_comms.cli_bridges.delivery_outcome import FilteredOutcome
-from agent_comms.cli_bridges.harness_delivery_states import MismatchedMonitor
-from agent_comms.cli_bridges.watch_lines import IncomingHeader
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.coordination.errors import (
-    CoordinationBeginUnavailable,
-    CoordinationReadUnavailable,
-    DeferredRead,
-)
-from collections.abc import AsyncIterator
-from agent_comms.execution.host_platform import HostPlatform
+
 
 class TranscriptIdentity(ABC):
     @staticmethod

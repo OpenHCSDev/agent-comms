@@ -10,20 +10,33 @@ and ``abort`` — with zero per-thread TUI processes and zero tmux poking.
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
+import re
+import shutil
+import time
 import uuid
-from collections.abc import AsyncIterator
+from abc import ABC, abstractmethod
+from asyncio import Queue
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import suppress
+from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import ClassVar, Protocol, Self
 
-from agent_comms.execution import agent_events as events
+from pydantic import Field, JsonValue, TypeAdapter, ValidationError
+
 from agent_comms.cli_bridges.antigravity_subagents import (
     AntigravityActivityObserver,
     resolve_parent_transcript,
 )
 from agent_comms.cli_bridges.history import AntigravityAcpSession
+from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
 from agent_comms.comms import Comms
+from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     FailedCompaction,
@@ -36,41 +49,48 @@ from agent_comms.execution.agent_backend import (
     TurnTranscriptSink,
 )
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.antigravity_acp_process import (
-    AcpRpcError,
-    AntigravityAcpProcess,
-    for_runner,
-)
-from agent_comms.execution.owned_turn import DirectTurnDelivery
-from agent_comms.execution.process_platform import ProcessState
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from agent_comms.installer.cli_model_settings import AntigravityModelSettings
-from agent_comms.installer.harness_install import AntigravityHarness
 from agent_comms.execution.antigravity_acp_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpPromptFrame,
     AcpReply,
     AcpTurnStreamState,
+    AcpUpdateFrame,
     AntigravityAcpUpdate,
+)
+from agent_comms.execution.antigravity_acp_process import (
+    AcpNotificationMethod,
+    AcpQueueItem,
+    AcpRpcError,
+    AntigravityAcpProcess,
+    for_runner,
 )
 from agent_comms.execution.backend_declarations import (
     AntigravityAcpBackendDeclaration,
     AntigravitySessionDeclaration,
 )
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.native_session_files import SessionFiles
+from agent_comms.execution.owned_turn import DirectTurnDelivery
 from agent_comms.execution.pi_counts import UnreportedCount
+from agent_comms.execution.pi_wire import ReportedInputId
+from agent_comms.execution.process_platform import ProcessPlatform, ProcessState
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.execution.runtime_observations import (
     AgentInfo,
     ReportedNativeSessionPath,
 )
+from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_inbox import TurnInboxItem
+from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.execution.turn_phase import (
     NativePhaseChanged,
     SettlingStatsPhase,
     TurnPhase,
 )
-from agent_comms.installer.model_listing import AcpConfigKey
+from agent_comms.installer.cli_model_settings import AntigravityModelSettings
+from agent_comms.installer.harness_install import AntigravityHarness
+from agent_comms.installer.model_listing import AcpConfigKey, AcpWireModel
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import (
@@ -78,41 +98,16 @@ from agent_comms.nominal.field_codec import (
     AcpSessionSelection,
     InputId,
     NoAcpSessionId,
+    NominalSpelling,
+    NominalText,
+    ToolCallId,
     TurnId,
 )
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import DeclaredModel, ThreadModel, UndeclaredModel
-import logging
-import os
-import re
-import shutil
-from asyncio import Queue
-from collections.abc import Mapping
-from dataclasses import dataclass
-from pydantic import Field, JsonValue, ValidationError
-from agent_comms.execution.antigravity_acp_process import AcpNotificationMethod, AcpQueueItem
-from agent_comms.execution.antigravity_acp_events import (
-    AcpUpdateFrame,
-)
-from agent_comms.execution.process_platform import ProcessPlatform
-from agent_comms.installer.model_listing import AcpWireModel
-from agent_comms.execution.native_session_files import SessionFiles
-from agent_comms.nominal.field_codec import NominalSpelling, NominalText
-from agent_comms.storage.store_files import AtomicFile, DEFAULT_STORE_CONTENTION
-import time
-from abc import ABC, abstractmethod
-from collections.abc import Callable
-from dataclasses import field
-from functools import partial
-from pydantic import TypeAdapter
-from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
-from agent_comms.coordination.work import CoordinationWork
-from agent_comms.execution.pi_wire import ReportedInputId
-from agent_comms.execution.transcript_sources import ExternalTranscript
-from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
-from agent_comms.nominal.field_codec import ToolCallId
+from agent_comms.storage.store_files import DEFAULT_STORE_CONTENTION, AtomicFile
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     ThinkingTranscript,

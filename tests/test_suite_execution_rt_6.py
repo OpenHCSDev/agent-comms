@@ -1,15 +1,123 @@
 from conftest import rollback_journal_coordination
+
 """Consolidated execution behavioral regression suite (13 modules, 55 tests)."""
 
+import asyncio
+import json
+import logging
+import multiprocessing
+import os
 import pickle
+import sqlite3
+from contextlib import closing
 from dataclasses import replace
+from functools import partial
+from pathlib import Path
+from typing import get_type_hints
+
 import pytest
-from agent_comms.errors import RouteChangedError, UnregisteredThreadError
-from agent_comms.execution.input_attempt import UnobservedInputDeliveryScope, UnresolvedInput
-from agent_comms.execution.input_disposition import DeliveryOverview
-from agent_comms.execution.input_key import AcpInputKey
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
+
+from agent_comms.comms import wire
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.errors import StaleRevision
+from agent_comms.errors import RelationViolationError, RouteChangedError, UnregisteredThreadError
+from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate, decode_updates
+from agent_comms.execution.acp_failure import NoRetry
+from agent_comms.execution.backend import TurnOutput
+from agent_comms.execution.channel_coding_tools import CodingToolSocket
+from agent_comms.execution.controller import NO_CONTROLLER, UNBOUND_CONTROLLER
+from agent_comms.execution.input_attempt import (
+    BoundUnknownInput,
+    UnobservedInputDeliveryScope,
+    UnresolvedInput,
+)
+from agent_comms.execution.input_disposition import DeliveryOverview, InputDispositions
+from agent_comms.execution.input_drain import WakeScheduleCheck
+from agent_comms.execution.input_key import AcpInputKey, BusInputKey, TurnInputKey
+from agent_comms.execution.native_arguments import GivenBinary, SelectedModel
+from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.native_input_record import TriageNativeExecution
+from agent_comms.execution.native_pi import NativeEmptyAnswer
+from agent_comms.execution.native_runtime_input import NativeRuntimeInput
+from agent_comms.execution.native_startup import NativeStartupPolicy
+from agent_comms.execution.pi_counts import UsageAccount
+from agent_comms.execution.pi_events import NativeRetryEnd
+from agent_comms.execution.pi_payloads import (
+    FailedProviderRetry,
+    PiMessage,
+    SucceededProviderRetry,
+    UserMessage,
+)
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.queued_input import AcceptedTurn, InitialInput
+from agent_comms.execution.reported_turn import NoReportedTurn, ReportedTurn
+from agent_comms.execution.selected.tool_broker import verify_sent_full_input
+from agent_comms.execution.selected.triage import (
+    FullSelectedTriage,
+    IgnoreSelectedTriage,
+    InvalidTriageDecision,
+    RejectedTriageOutcome,
+    SelectedTriage,
+)
+from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.execution.tracked_turn import (
+    CompletedTrackedTerminal,
+    PendingTrackedTerminal,
+    TrackedTurnSession,
+)
+from agent_comms.execution.transcript_routes import (
+    DisplayText,
+    InputDisplay,
+    NoDisplayText,
+    SentInputText,
+    TranscriptProjection,
+    TranscriptRoutes,
+)
+from agent_comms.execution.turn_failure import (
+    InputIdUnavailable,
+    ModelRequestFailed,
+    NativePiTerminalFailure,
+    NoTurnFailure,
+    ProviderRetryExhausted,
+    RetryableModelRequestFailure,
+)
+from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
+from agent_comms.execution.turn_inbox import SteerInputPolicy
+from agent_comms.execution.turn_input_source import AcceptedFollowingInput, DeliveredFollowingInput
+from agent_comms.execution.turn_item import FreshNativeId, FreshNativeIdText
+from agent_comms.execution.turn_lease import (
+    ActiveTurn,
+    FinishedTurn,
+    FinishedTurnFence,
+    NoFinishedTurn,
+    NoTurn,
+    NoTurnRecord,
+    StoredTurnRecord,
+    TurnCompletion,
+    TurnDeclaration,
+)
+from agent_comms.execution.turn_phase import ToolRunningPhase
+from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, ProgressWatchdog
+from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.notification_progress import SendingProgress
-from agent_comms.nominal.field_codec import FieldCodec, InputId
+from agent_comms.messaging.notification_reads import LiveNotificationRead
+from agent_comms.messaging.routing import MessageRoute, ScheduledTurn, TurnRouting
+from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
+from agent_comms.planning.goal_actions import SetGoalAction
+from agent_comms.planning.goal_authority import NoGoalAuthority
+from agent_comms.planning.goal_waits import RecordedGoalWait
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_identity import (
+    NoObservedTurn,
+    RecordedThreadIncarnation,
+    TurnFence,
+    TurnIdentity,
+)
 from agent_comms.registry.thread_presentation import (
     IdleThreadPresentationStatus,
     NoThreadPresentation,
@@ -19,92 +127,18 @@ from agent_comms.registry.thread_presentation import (
     ThreadPresentationStatus,
     WorkingThreadPresentationStatus,
 )
-from agent_comms.ui_model.delivery import DeliveryView, ReadDeliveryView
-from agent_comms.ui_model.status import ThreadStatusModel
-import asyncio
-import json
-import os
-from pathlib import Path
-from agent_comms.execution.input_attempt import BoundUnknownInput
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.input_key import AcpInputKey, BusInputKey
-from agent_comms.execution.reported_turn import ReportedTurn
-from agent_comms.messaging.message_page import PageBounds
-from agent_comms.nominal.field_codec import FieldCodec, InputId, TurnId
-from agent_comms.nominal.text_digest import TextDigest
-from agent_comms.planning.goal_actions import SetGoalAction
-from agent_comms.planning.goal_waits import RecordedGoalWait
-from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_text import (
+    ForkedParent,
+    GivenThreadText,
+)
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller
-from agent_comms.transport.tool_invocation import invoke_tool
-from goal_owner_fixture import canonical_goal_wire
-from stored_inputs import insert_inputs, stored_inputs
-import sqlite3
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.execution.channel_coding_tools import CodingToolSocket
-from agent_comms.execution.queued_input import InitialInput
-from agent_comms.execution.selected.tool_broker import verify_sent_full_input
-from agent_comms.nominal.field_codec import InputId
 from agent_comms.transport.native_tool_call import AwaitingClaim, ExecutingCall, SelectedToolBusy
-from agent_comms.transport.native_tools import NativeToolDeclaration
-from agent_comms.transport.tool_declaration import SelectedToolDenied
-from agent_comms_hooks import ToolRefusedError
-from conftest import answer_rules
-from native_backend_fixture import native_backend_fixture
-from agent_comms.execution.acp_failure import NoRetry
-from agent_comms.execution.backend import TurnOutput
-from agent_comms.execution.input_key import TurnInputKey
-from agent_comms.execution.native_arguments import SelectedModel
-from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_pi import NativeEmptyAnswer
-from agent_comms.execution.native_startup import NativeStartupPolicy
-from agent_comms.execution.pi_counts import UsageAccount
-from agent_comms.execution.pi_events import NativeRetryEnd
-from agent_comms.execution.pi_payloads import FailedProviderRetry, PiMessage, SucceededProviderRetry
-from agent_comms.execution.queued_input import AcceptedTurn
-from agent_comms.execution.tracked_turn import (
-    CompletedTrackedTerminal,
-    PendingTrackedTerminal,
-    TrackedTurnSession,
-)
-from agent_comms.execution.turn_failure import (
-    ModelRequestFailed,
-    NativePiTerminalFailure,
-    NoTurnFailure,
-    RetryableModelRequestFailure,
-)
-from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
-from agent_comms.execution.turn_inbox import SteerInputPolicy
-from agent_comms.execution.turn_input_source import AcceptedFollowingInput, DeliveredFollowingInput
-from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, ProgressWatchdog
-from agent_comms.nominal.field_codec import InputId, TurnId
-from agent_comms.planning.goal_authority import NoGoalAuthority
-from agent_comms.execution.acp import CommsAgent
-from agent_comms.comms import wire
-from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate, decode_updates
-from agent_comms.execution.pi_payloads import PiMessage, UserMessage
-from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.execution.transcript_routes import (
-    DisplayText,
-    InputDisplay,
-    NoDisplayText,
-    SentInputText,
-    TranscriptProjection,
-)
-from agent_comms.execution.turn_item import FreshNativeIdText
-from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.transport.native_tool_transport import AcpUpdateSink
-from bus_record_fixture import FIRST_INPUT_ID, SECOND_INPUT_ID, THIRD_INPUT_ID
-from conftest import installed_comms, transcript_records
-import logging
-import multiprocessing
-from functools import partial
-from agent_comms.execution.controller import NO_CONTROLLER
-from agent_comms.execution.native_arguments import GivenBinary
-from agent_comms.messaging.notification_reads import LiveNotificationRead
+from agent_comms.transport.native_tools import NativeToolDeclaration
+from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller
+from agent_comms.transport.tool_declaration import SelectedToolDenied
+from agent_comms.transport.tool_invocation import invoke_tool
+from agent_comms.ui_model.delivery import DeliveryView, ReadDeliveryView
 from agent_comms.ui_model.observation import (
     ObservationProcess,
     ObserverDied,
@@ -112,73 +146,18 @@ from agent_comms.ui_model.observation import (
     StopObserving,
 )
 from agent_comms.ui_model.observation_service import LocalRouteObservation
+from agent_comms.ui_model.status import ThreadStatusModel
+from agent_comms_hooks import ToolRefusedError
+from bus_record_fixture import FIRST_INPUT_ID, INPUT_ID, SECOND_INPUT_ID, THIRD_INPUT_ID
+from conftest import answer_rules, installed_comms, transcript_records
 from delivery_owner_fixture import canonical_agent, start_headless_owner
-from test_runtime import until
-from contextlib import closing
-from agent_comms.coordination.errors import StaleRevision
-from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate
-from agent_comms.execution.transcript_routes import NoDisplayText
-from agent_comms.registry.thread_text import (
-    ForkedParent,
-    GivenThreadText,
-)
-from bus_record_fixture import FIRST_INPUT_ID, SECOND_INPUT_ID
-from conftest import installed_comms
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.transcript_routes import (
-    DisplayText,
-    InputDisplay,
-    NoDisplayText,
-    SentInputText,
-    TranscriptRoutes,
-)
-from agent_comms.execution.turn_item import FreshNativeId
-from agent_comms.messaging.routing import MessageRoute, TurnRouting
-from bus_record_fixture import INPUT_ID
-from agent_comms.execution.native_input_record import TriageNativeExecution
-from agent_comms.execution.native_runtime_input import NativeRuntimeInput
-from agent_comms.execution.selected.triage import (
-    FullSelectedTriage,
-    IgnoreSelectedTriage,
-    InvalidTriageDecision,
-    RejectedTriageOutcome,
-    SelectedTriage,
-)
+from goal_owner_fixture import canonical_goal_wire
+from native_backend_fixture import native_backend_fixture
+from stored_inputs import insert_inputs, stored_inputs
 from test_coordinated_runtime import tmp_path  # noqa: F401
 from test_live_context_notifications import acknowledge_context, recorded_input_context
 from test_native_failure_recovery import prepared_native_triage
-from agent_comms.execution.process_identity import NoProcess
-from agent_comms.execution.reported_turn import NoReportedTurn
-from agent_comms.execution.turn_lease import (
-    ActiveTurn,
-    FinishedTurn,
-    NoTurn,
-    NoTurnRecord,
-    TurnDeclaration,
-)
-from agent_comms.execution.turn_phase import ToolRunningPhase
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
-from agent_comms.registry.thread_identity import (
-    NoObservedTurn,
-    RecordedThreadIncarnation,
-    TurnFence,
-    TurnIdentity,
-)
-from agent_comms.execution.turn_failure import (
-    InputIdUnavailable,
-    ModelRequestFailed,
-    ProviderRetryExhausted,
-)
-from typing import get_type_hints
-from agent_comms.execution.turn_lease import FinishedTurnFence
-from agent_comms.execution.turn_lease import NoFinishedTurn
-from agent_comms.execution.turn_lease import StoredTurnRecord
-from agent_comms.execution.turn_lease import TurnCompletion
-from agent_comms.execution.controller import UNBOUND_CONTROLLER
-from agent_comms.execution.input_drain import WakeScheduleCheck
-from agent_comms.messaging.routing import ScheduledTurn
-from stored_inputs import stored_inputs
-
+from test_runtime import until
 
 # --- test_thread_presentation.py ---
 

@@ -10,6 +10,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from metaclass_registry.declared_family import UnknownFamilyMember
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    WireContext,
+    WireOmitDefault,
+)
 
 from agent_comms.execution.pi_payloads import PiToolResult
 from agent_comms.execution.pi_wire import PiReported, UnsuppliedArgument
@@ -19,13 +25,7 @@ from agent_comms.messaging.envelope_claim_transitions import (
     FileClaimPath,
     WritableFileClaim,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    ToolCallId,
-    WireContext,
-    WireOmitDefault,
-)
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.projects.shell_effects import (
     ShellOutput,
     WriteStorageEffect,

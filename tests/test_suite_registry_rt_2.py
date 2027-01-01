@@ -1,38 +1,68 @@
 """Consolidated registry behavioral regression suite (13 modules, 35 tests)."""
 
+import json
+import multiprocessing
+import os
+import sqlite3
+import stat
+import subprocess
+import sys
+import tempfile
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from functools import partial
+from multiprocessing.synchronize import Event
+from pathlib import Path
+from shutil import copytree
+from statistics import median
+from time import perf_counter
+from types import SimpleNamespace
+from typing import ClassVar
+from unittest.mock import patch
+
 import pytest
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+
+from agent_comms.cli_verbs.threads import ThreadsCliCommand
+from agent_comms.comms import Comms, wire
+from agent_comms.coordination.errors import DMPaintedBoundChanged
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.runtime_info import RuntimeInfoStore
+from agent_comms.execution.turn_lease import FinishedTurnFence, StoredTurnRecord, TurnLeaseFence
+from agent_comms.messaging.bus_route_counts import BusRouteCounts
+from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
+from agent_comms.messaging.read_basis import NamedViewer
+from agent_comms.messaging.read_ledger import ReadLedger
+from agent_comms.nominal.field_codec import TurnId
+from agent_comms.planning.goal_actions import PausedGoalAction, SetGoalAction
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import (
+    InvalidRegistryDocument,
     RegistryDocument,
     RegistrySnapshot,
-)
-from agent_comms.registry.registry_store import UncachedRegistry
-from agent_comms.registry.registry_tables import RegistryCapture, RegistryNamedRow
-from agent_comms.registry.thread_identity import GenerationCounter
-from agent_comms.registry.registry_document import (
-    InvalidRegistryDocument,
     ThreadRows,
 )
-from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.locked_store import RegistryFile
-from agent_comms.storage.row_mapping import RowMapping
-import os
-import stat
-from agent_comms.comms import wire
-from agent_comms.registry.relationships import RelationshipEdit
-from test_relationships import setup_wire
-from agent_comms.registry.relationships import AddRelationshipEdit, UpdateRelationshipEdit
-import json
-from unittest.mock import patch
-from agent_comms.execution.runtime_info import RuntimeInfoStore
+from agent_comms.registry.registry_store import RegistryStore, UncachedRegistry
+from agent_comms.registry.registry_tables import RegistryCapture, RegistryNamedRow
+from agent_comms.registry.relationships import (
+    AddRelationshipEdit,
+    RelationshipEdit,
+    UpdateRelationshipEdit,
+)
+from agent_comms.registry.reply_preparation import Counted, ReplyIndex
+from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.shared_ledger import SharedLedger
-from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.registry.thread_identity import (
+    AgentThreadRole,
+    GenerationCounter,
     OwnerIdentity,
     RecordedThreadIncarnation,
+    TurnFence,
+    TurnIdentity,
+    UserThreadRole,
 )
 from agent_comms.registry.thread_presentation import (
     EnsuringSessionLoadPlan,
@@ -42,79 +72,35 @@ from agent_comms.registry.thread_presentation import (
     SessionLoadPlan,
     UnavailableThreadOwnerBinding,
 )
-from dataclasses import replace
-from time import perf_counter
-from statistics import median
-from agent_comms.planning.goal_actions import PausedGoalAction, SetGoalAction
-from agent_comms.registry.thread_views import ThreadView
-from agent_comms.registry.activity import ActivityState
-from agent_comms.registry.thread_status import StoppedThreadStatus
-from agent_comms.ui_model.observation import (
-    ObserveSidebar,
-    SidebarObserved,
-)
-from agent_comms.ui_model.observation_service import SidebarReadStage
-from dataclasses import dataclass, field
-from types import SimpleNamespace
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.team.teammate_talk import Ceremony, TeammateTalk
-from pathlib import Path
-from agent_comms.messaging.read_ledger import ReadLedger
-from agent_comms.registry.registry_store import RegistryStore
-from agent_comms.registry.threads import ThreadCatalogFile
-from agent_comms.storage.locked_store import (
-    InstallationFiles,
-    LiveFilesRequest,
-    LockedFile,
-    RootFile,
-)
-from agent_comms.storage.store_files import store_lock_path
-import multiprocessing
-import sqlite3
-from collections.abc import Mapping, Sequence
-from functools import partial
-from multiprocessing.synchronize import Event
-from typing import ClassVar
-from agent_comms.cli_verbs.threads import ThreadsCliCommand
-from agent_comms.comms import Comms
-from agent_comms.messaging.bus_route_counts import BusRouteCounts
-from agent_comms.registry.thread_views import CountedInbox
-from agent_comms.registry.thread_identity import (
-    AgentThreadRole,
-    UserThreadRole,
-)
-from agent_comms.storage import store_files
-from agent_comms.storage.store_files import LendingConnection
-from agent_comms.execution.turn_lease import FinishedTurnFence, StoredTurnRecord, TurnLeaseFence
-from agent_comms.nominal.field_codec import TurnId
-from agent_comms.registry.thread_identity import (
-    RecordedThreadIncarnation,
-    TurnFence,
-    TurnIdentity,
-)
-from shutil import copytree
-from agent_comms.errors import RelationViolationError
-from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
-from agent_comms.registry.registry_document import RegistryDocument
-from agent_comms.registry.thread_identity import UserThreadRole
-from agent_comms.registry.thread_text import GivenThreadText
-from agent_comms.registry.user_thread_lookup import NoUserThread
-from conftest import installed_comms
-import subprocess
-import sys
-import tempfile
-from agent_comms.coordination.errors import DMPaintedBoundChanged
-from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.registry.reply_preparation import Counted, ReplyIndex
-from agent_comms.storage.file_observation import FileRevision
-from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.thread_status import (
     ArchivedThreadStatus,
     NoBridgeThreadStatus,
     StoppedThreadStatus,
 )
-from agent_comms.registry.threads import ExternalThread, NativeThread
-
+from agent_comms.registry.thread_text import GivenThreadText
+from agent_comms.registry.thread_views import CountedInbox, ThreadView
+from agent_comms.registry.threads import ExternalThread, NativeThread, ThreadCatalogFile
+from agent_comms.registry.user_thread_lookup import NoUserThread
+from agent_comms.storage import store_files
+from agent_comms.storage.file_observation import FileRevision
+from agent_comms.storage.locked_store import (
+    DocumentChange,
+    InstallationFiles,
+    LiveFilesRequest,
+    LockedFile,
+    RegistryFile,
+    RootFile,
+)
+from agent_comms.storage.row_mapping import RowMapping
+from agent_comms.storage.store_files import LendingConnection, store_lock_path
+from agent_comms.team.teammate_talk import Ceremony, TeammateTalk
+from agent_comms.ui_model.observation import (
+    ObserveSidebar,
+    SidebarObserved,
+)
+from agent_comms.ui_model.observation_service import SidebarReadStage
+from conftest import installed_comms
+from test_relationships import setup_wire
 
 # --- test_registry_capture_decode.py ---
 

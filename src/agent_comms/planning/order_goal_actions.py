@@ -11,10 +11,11 @@ from abc import abstractmethod
 from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
-from agent_comms.planning.order_checks import ProjectBoundOrder
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import TaggedRecordMember, TaggedUnion, WireTransient
+
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import GoalId, TaggedRecordMember, TaggedUnion, WireTransient
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.attempt_resolution import OrderDecision
 from agent_comms.planning.goal_actions import (
     GoalAction,
@@ -26,6 +27,7 @@ from agent_comms.planning.goal_mentions import bind_goal_mentions
 from agent_comms.planning.goal_mutation import GoalStateOrder
 from agent_comms.planning.goal_states import ActiveGoal
 from agent_comms.planning.goals import Goal, ProblemGoalOrder
+from agent_comms.planning.order_checks import ProjectBoundOrder
 from agent_comms.planning.orders import (
     PendingProblemOrder,
     SendBackVerdict,

@@ -8,12 +8,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
-
-import agent_comms
-from agent_comms.cli_verbs.declared_verb import DeclaredOptions
-from agent_comms.installer.build_identity import RepositoryCommit
-from agent_comms.installer.runtime_resolution import StackSources
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
     GitCommitText,
@@ -21,6 +16,11 @@ from agent_comms.nominal.field_codec import (
     WireName,
     boundary_decoder,
 )
+
+import agent_comms
+from agent_comms.cli_verbs.declared_verb import DeclaredOptions
+from agent_comms.installer.build_identity import RepositoryCommit
+from agent_comms.installer.runtime_resolution import StackSources
 from agent_comms.planning.order_words import VerdictReason
 from agent_comms.planning.orders import CarriedHeadVerdict, PullRequests, Todo
 from agent_comms.projects.checkouts import DetachedStart

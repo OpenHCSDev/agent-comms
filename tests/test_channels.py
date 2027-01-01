@@ -1,35 +1,21 @@
-from agent_comms.registry.tag_choice import GivenTags
-
 import os
 from dataclasses import replace
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, compile_decoder
 
 from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.cli_verbs.cli_command import TargetCommand
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.process_identity import NoProcess
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.installer.harness_install import OpenCodeHarness
 from agent_comms.messaging.bus import Bus, PublicRecord
-from agent_comms.messaging.display_order import (
-    ChannelSort,
-    CreatedThreadSort,
-    LastActivityThreadSort,
-    LastMessageThreadSort,
-    ThreadSort,
-)
-from agent_comms.messaging.tag_edits import (
-    ArchiveThreadsTagDisposition,
-    DeleteExclusiveInactiveThreadsTagDisposition,
-    DeleteThreadsTagDisposition,
-    TagDisposition,
-)
 from agent_comms.messaging.channel_targets import CommandTarget, CommsTag, DeclaredTag
 from agent_comms.messaging.channels import (
     AllOfMatch,
@@ -41,13 +27,27 @@ from agent_comms.messaging.channels import (
     TagChannel,
     ViewPredicate,
 )
+from agent_comms.messaging.display_order import (
+    ChannelSort,
+    CreatedThreadSort,
+    LastActivityThreadSort,
+    LastMessageThreadSort,
+    ThreadSort,
+)
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import FieldCodec, TurnId, compile_decoder
+from agent_comms.messaging.tag_edits import (
+    ArchiveThreadsTagDisposition,
+    DeleteExclusiveInactiveThreadsTagDisposition,
+    DeleteThreadsTagDisposition,
+    TagDisposition,
+)
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import (
     Checkout,
     LaunchCheckout,
 )
 from agent_comms.registry.roster_visibility import RosterVisibility
+from agent_comms.registry.tag_choice import GivenTags
 from agent_comms.registry.thread_management import (
     ForkSpec,
 )

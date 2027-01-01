@@ -14,6 +14,13 @@ from typing import (
 )
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    JsonShapeFamily,
+    JsonShapeMember,
+    MalformedRecord,
+    TextRepresentation,
+)
 
 from agent_comms.coordination.assignment_states import (
     AssignmentState,
@@ -25,14 +32,7 @@ from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.executions import WireOrigin
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_input_record import TriageNativeExecution
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    JsonShapeFamily,
-    JsonShapeMember,
-    MalformedRecord,
-    TextRepresentation,
-)
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.storage.typed_table import TextStorage
 
 if TYPE_CHECKING:

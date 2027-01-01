@@ -15,17 +15,17 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from acp.schema import SessionInfoUpdate
+from python_introspect.nominal.async_types import UnitTask
 
+from agent_comms.comms import Comms
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.errors import DeferredRead, DeferredRetry
 from agent_comms.execution.acp_extension import (
     CursorAdvancedUpdate,
     CursorEnvelope,
     UnavailableCursorObservation,
 )
-from agent_comms.nominal.async_types import UnitTask
-from agent_comms.comms import Comms
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.coordination.errors import DeferredRead, DeferredRetry
 from agent_comms.execution.cursor_owner import CommittedCursorOwner, CursorOwner, CursorState
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.publication_measurements import PublicationMeasurements

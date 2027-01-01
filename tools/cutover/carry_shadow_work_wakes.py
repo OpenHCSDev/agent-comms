@@ -4,12 +4,16 @@ from pathlib import Path
 from typing import ClassVar
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.installer.probes.carry import Carried, Carry
 from agent_comms.messaging.bus import Bus
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.relationship_store import RelationshipDocument, RelationshipStore, ShadowRelation
 from agent_comms.registry.relationship_file import RelationshipFile
+from agent_comms.registry.relationship_store import (
+    RelationshipDocument,
+    RelationshipStore,
+    ShadowRelation,
+)
 from agent_comms.storage.locked_store import BusStoreFile, RootFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.team.shadow_watch import ShadowCursorDocument, ShadowCursorStore

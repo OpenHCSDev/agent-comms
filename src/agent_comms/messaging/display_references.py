@@ -14,6 +14,7 @@ from types import MappingProxyType
 from typing import Annotated, Self, overload
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import SlicePolicy
 
 from agent_comms.messaging.channel_targets import IncarnationThreadTarget, ThreadTarget
 from agent_comms.messaging.page_traversal import HistorySourceKey
@@ -22,7 +23,6 @@ from agent_comms.messaging.snapshot_slices import (
     SnapshotRestored,
     WholeDocumentValue,
 )
-from agent_comms.nominal.field_codec import SlicePolicy
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource

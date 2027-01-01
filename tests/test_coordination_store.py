@@ -12,6 +12,7 @@ from multiprocessing.synchronize import Event
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, SnapshotExclude
 
 from agent_comms.coordination.assignment_states import (
     AssignmentState,
@@ -36,8 +37,8 @@ from agent_comms.coordination.attempt_states import (
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import ReadableStore
 from agent_comms.coordination.errors import (
-    IdentityConflict,
     CoordinationError,
+    IdentityConflict,
     RecoveryBlocked,
     StaleFence,
     StaleRevision,
@@ -77,7 +78,7 @@ from agent_comms.messaging.audience_manifest import freeze_audience
 from agent_comms.messaging.bus import PrivateRecord
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import AssignmentId, FieldCodec, MessageId, SnapshotExclude
+from agent_comms.nominal.field_codec import AssignmentId, MessageId
 from agent_comms.storage.typed_table import SQLiteForeignKeys
 from agent_comms.waking.wake_policy import (
     BoundedTriageWake,

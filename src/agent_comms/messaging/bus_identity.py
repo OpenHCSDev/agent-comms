@@ -6,8 +6,9 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import NullMember, TaggedRecordMember, TaggedUnion
+
 from agent_comms.messaging.served_bus import IdentifiedBus, ServedBus, UnidentifiedBus
-from agent_comms.nominal.field_codec import NullMember, TaggedRecordMember, TaggedUnion
 from agent_comms.storage.locked_store import (
     DependentLockedStore,
     DocumentChange,

@@ -1,149 +1,123 @@
 """Consolidated registry behavioral regression suite (19 modules, 55 tests)."""
 
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
-from dataclasses import replace
-from threading import Barrier
-from unittest.mock import patch
-import pytest
-from agent_comms.registry.activity import Activity, ActivityRow, ActivityState, ActivityStore
-from agent_comms.registry.thread_identity import (
-    CoreWatcherIncarnation,
-    DeletedThreadIncarnation,
-    RecordedThreadIncarnation,
-    ThreadIncarnation,
-    UnrecordedThreadIncarnation,
-)
+import argparse
 import asyncio
 import json
-from multiprocessing import Pipe
-from agent_comms.comms import wire
-from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.messaging.notification_reads import LiveNotificationRead
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
-from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.tools.reads import OwnerGoalRead
-from agent_comms.ui_model.observation import (
-    NothingAnswered,
-    NotificationsObserved,
-    ObservationProcess,
-    ObserveNotifications,
-    ReadNotifications,
-    ReadOwnerOperation,
-    ReadRefused,
-    RevisionObserved,
-)
-from agent_comms.ui_model.observation_service import (
-    LocalRouteObservation,
-    ObservationService,
-)
-from agent_comms.errors import UnknownChannelError
-from agent_comms.messaging.bus_activity_index import BusActivityIndex
-from agent_comms.messaging.channels import RetiredTagChannel
-from agent_comms.registry.registration import Registration
-from agent_comms.registry.registry_document import StoredThreadRow
-from agent_comms.registry.threads import ExternalThread
-from conftest import installed_comms
-import pickle
-from types import SimpleNamespace
-from agent_comms.registry import activity
-from agent_comms.registry.activity import ActivityState, ObservedActivity
-from agent_comms.registry.registry_names import DeletedThread
-from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
-from agent_comms.registry.thread_presentation import NoThreadPresentation, ThreadRetired
-from agent_comms.registry.thread_text import GivenThreadText
-from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.ui_model.observation import (
-    ObservationProcess,
-    ObserveThreads,
-    ObserveViews,
-    ReadNotifications,
-    ThreadPresented,
-    ThreadsObserved,
-    ViewsRetired,
-)
-from agent_comms.ui_model.observation_service import (
-    LocalRouteObservation,
-    ThreadReading,
-)
-from agent_comms.ui_model.status import OpenThreadStatus
-from observed_queue import ObservedQueue
-from pathlib import Path
-from agent_comms.messaging.display_references import CurrentDisplayReferences
-from agent_comms.storage.locked_store import RegistryFile
 import os
+import pickle
+import sqlite3
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import AsyncExitStack, aclosing, nullcontext
+from dataclasses import dataclass, field, replace
+from enum import IntEnum
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from multiprocessing import Pipe
+from pathlib import Path
+from threading import Barrier
+from types import SimpleNamespace
+from typing import Annotated
+from unittest.mock import patch
+
+import pytest
+from python_introspect.nominal.field_codec import FieldCodec, WireRequired
+
 from agent_comms.cli_bridges.codex_protocol import ItemStream, RpcNotification
 from agent_comms.cli_bridges.runtime_updates import ThreadOutput
-from agent_comms.comms import client_wire
+from agent_comms.comms import client_wire, wire
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.errors import RelationViolationError, UnknownChannelError
+from agent_comms.execution.pi_vocabulary import OffThinkingLevel, ServiceTier
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.registry.activity import ActivityState
-from agent_comms.registry.thread_status import PausedBridgeThreadStatus
-from dataclasses import dataclass, field
-from enum import IntEnum
-from typing import Annotated
-from agent_comms.nominal.field_codec import FieldCodec, WireRequired
-from agent_comms.registry.thread_creation import (
-    CreationSeconds,
-    CreationTime,
-    RecordedCreationTime,
+from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.execution.turn_failure import NativePiTerminalFailure
+from agent_comms.execution.turn_lease import (
+    ActiveTurn,
+    NoFinishedTurn,
 )
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.team.standing_rules import StandingRule
-import argparse
-from agent_comms.execution.pi_vocabulary import ServiceTier
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.native_settings import NativeThreadDefaults
-from agent_comms.registry.thread_model import DeclaredModel
-from agent_comms.registry.thread_settings import ThreadSettings
-from contextlib import AsyncExitStack, aclosing
-from bus_record_fixture import append_reply
-from agent_comms.registry.peer_relevance import GoalContactRelevance
-from agent_comms.registry.relationship_store import MutualThreadRelation
-from agent_comms.registry.relationships import RelationRecord
-from agent_comms.registry.threads import ChosenModel
-from agent_comms.errors import RelationViolationError
+from agent_comms.messaging.bus_activity_index import BusActivityIndex
+from agent_comms.messaging.channels import RetiredTagChannel
+from agent_comms.messaging.display_references import CurrentDisplayReferences
+from agent_comms.messaging.notification_reads import LiveNotificationRead
+from agent_comms.nominal.field_codec import TurnId
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry import activity
 from agent_comms.registry.activity import (
     Activity,
+    ActivityRow,
     ActivityState,
+    ActivityStore,
     DrainReadiness,
     NativeInputDrainDiagnostic,
     ObservedActivity,
     StoppedDrainDiagnostic,
     UnavailableDrainDiagnostic,
 )
-from agent_comms.registry.thread_identity import (
-    OwnerIdentity,
-    RecordedThreadIncarnation,
-)
-from agent_comms.execution.turn_failure import NativePiTerminalFailure
+from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.owner_release import (
     NoRelease,
     OwnerReleaseEvidence,
 )
-import sqlite3
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.execution.pi_vocabulary import OffThinkingLevel
-from bus_history import read_history
-from test_coordinated_runtime import tmp_path as private_root_fixture
-from agent_comms.execution.turn_lease import (
-    ActiveTurn,
-    NoFinishedTurn,
+from agent_comms.registry.peer_relevance import GoalContactRelevance
+from agent_comms.registry.registration import Registration
+from agent_comms.registry.registry_document import StoredThreadRow
+from agent_comms.registry.registry_names import DeletedThread
+from agent_comms.registry.relationship_store import MutualThreadRelation
+from agent_comms.registry.relationships import RelationRecord
+from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
+from agent_comms.registry.thread_creation import (
+    CreationSeconds,
+    CreationTime,
+    RecordedCreationTime,
 )
-from agent_comms.nominal.field_codec import TurnId
 from agent_comms.registry.thread_identity import (
+    CoreWatcherIncarnation,
+    DeletedThreadIncarnation,
+    OwnerIdentity,
+    RecordedThreadIncarnation,
     ReportedTools,
+    ThreadIncarnation,
     ToolName,
+    UnrecordedThreadIncarnation,
     UnreportedTools,
 )
-from agent_comms.registry.thread_status import StoppedThreadStatus
-from agent_comms.registry.thread_settings import ContextEditPolicy
-from agent_comms.registry.threads import NativeThread, Thread
-
+from agent_comms.registry.thread_model import DeclaredModel
+from agent_comms.registry.thread_presentation import NoThreadPresentation, ThreadRetired
+from agent_comms.registry.thread_settings import ContextEditPolicy, ThreadSettings
+from agent_comms.registry.thread_status import PausedBridgeThreadStatus, StoppedThreadStatus
+from agent_comms.registry.thread_text import GivenThreadText
+from agent_comms.registry.threads import ChosenModel, ExternalThread, NativeThread, Thread
+from agent_comms.storage.locked_store import RegistryFile
+from agent_comms.team.standing_rules import StandingRule
+from agent_comms.transport.tools.reads import OwnerGoalRead
+from agent_comms.ui_model.observation import (
+    NothingAnswered,
+    NotificationsObserved,
+    ObservationProcess,
+    ObserveNotifications,
+    ObserveThreads,
+    ObserveViews,
+    ReadNotifications,
+    ReadOwnerOperation,
+    ReadRefused,
+    RevisionObserved,
+    ThreadPresented,
+    ThreadsObserved,
+    ViewsRetired,
+)
+from agent_comms.ui_model.observation_service import (
+    LocalRouteObservation,
+    ObservationService,
+    ThreadReading,
+)
+from agent_comms.ui_model.status import OpenThreadStatus
+from bus_history import read_history
+from bus_record_fixture import append_reply
+from conftest import installed_comms
+from observed_queue import ObservedQueue
+from test_coordinated_runtime import tmp_path as private_root_fixture
 
 # --- test_activity_index.py ---
 

@@ -2,20 +2,6 @@
 
 from __future__ import annotations
 
-from agent_comms.execution.agent_backend import InputStartListener
-from agent_comms.execution.channel_input_batch import InputBatch
-from agent_comms.execution.following_inputs import OwnerFollowingInputs
-from agent_comms.execution.input_attempt import ReservedInput
-from agent_comms.execution.owned_turn_runner import OwnedTurnRunner
-from agent_comms.execution.context_provenance import TurnProvenance
-from agent_comms.execution.send_outcome import SendBoundary
-from agent_comms.execution.turn_context import (
-    AutomaticTitleSegment,
-    RecordedContextTurn,
-    ReplyRouteSegment,
-    TurnContext,
-)
-
 import asyncio
 from collections.abc import (
     Awaitable,
@@ -30,25 +16,40 @@ from dataclasses import (
 from functools import partial
 from typing import ClassVar, NoReturn
 
-from agent_comms.execution import agent_events as events
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.comms import Comms
-from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import CoordinationError, Refused
+from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import GoalAttemptError
-from agent_comms.execution.native_arguments import NativeArguments
+from agent_comms.execution import agent_events as events
+from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.channel_coding_tools import CodingToolMode
+from agent_comms.execution.channel_input_batch import InputBatch
+from agent_comms.execution.context_provenance import TurnProvenance
 from agent_comms.execution.controller import NO_CONTROLLER
 from agent_comms.execution.cursor_publication import CursorDelivery
+from agent_comms.execution.following_inputs import OwnerFollowingInputs
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit, NoLaunchPermit
 from agent_comms.execution.image_input import ImageInput
+from agent_comms.execution.input_attempt import ReservedInput
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.input_origin import WireInputOrigin
+from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.native_failures import NativeRequestFailure
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.owned_send import OwnedSend
+from agent_comms.execution.owned_turn_runner import OwnedTurnRunner
 from agent_comms.execution.pi_events import DialogUiRequest, ExtensionUiChoice
 from agent_comms.execution.pi_wire import PiUsage
+from agent_comms.execution.send_outcome import SendBoundary
 from agent_comms.execution.transcript_routes import DisplayText, NoDisplayText
+from agent_comms.execution.turn_context import (
+    AutomaticTitleSegment,
+    RecordedContextTurn,
+    ReplyRouteSegment,
+    TurnContext,
+)
 from agent_comms.execution.turn_failure import BackendFailed, CoordinationRefused, TurnFailure
 from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import InputContent, TurnInbox
@@ -73,14 +74,13 @@ from agent_comms.messaging.routing import (
     ScheduledTurn,
     TurnRouting,
 )
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, GoalId, TurnId
+from agent_comms.nominal.field_codec import AcpSessionId, GoalId, TurnId
+from agent_comms.planning.goal_attempts import LaunchPermit
 from agent_comms.planning.goals import Goal
-from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
+from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.transport.native_tool_mode import NativeToolMode
 from agent_comms.transport.tools.goals import CommsSetGoalTool
-
-from agent_comms.planning.goal_attempts import LaunchPermit
 
 
 @dataclass(frozen=True, kw_only=True)

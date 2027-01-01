@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.bus import ClaimRecord
@@ -25,9 +26,7 @@ from agent_comms.messaging.messages import ClaimMessage, ClaimNoticeKind, Messag
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     ClaimId,
-    FieldCodec,
     InputId,
-    MalformedRecord,
     MessageId,
     TurnId,
 )

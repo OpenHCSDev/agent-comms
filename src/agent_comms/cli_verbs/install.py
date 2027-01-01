@@ -4,15 +4,16 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from agent_comms.cli_verbs.reply_output import ReplyOutput
+from python_introspect.nominal.field_codec import WireExclude
+
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliCommand
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.installer.active_route import CommsRoute, RouteFile, active_route_path
 from agent_comms.installer.interpreter_operation import ProcessLauncherPhase
 from agent_comms.installer.launch import InstallRun
 from agent_comms.installer.logs import InstallLogs
 from agent_comms.installer.request import InstallRequest
-from agent_comms.nominal.field_codec import WireExclude
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -38,6 +38,7 @@ dependencies = [
     "pydantic>=2.13",
     "pytest>=7.0",
     "python-introspect",
+    "zmqruntime",
     "rich",
 ]
 
@@ -131,9 +132,14 @@ metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry",
 nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor", branch = "main" }
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
 polystore = { git = "https://github.com/OpenHCSDev/polystore", branch = "main" }
+pycodify = { git = "https://github.com/OpenHCSDev/pycodify", branch = "main" }
 python-introspect = { git = "https://github.com/OpenHCSDev/python-introspect", branch = "main" }
+zmqruntime = { git = "https://github.com/OpenHCSDev/ZMQRuntime", branch = "main" }
 
 [tool.uv]
+override-dependencies = [
+    "pycodify",
+]
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true } }]
 
 [tool.pytest.ini_options]
@@ -209,8 +215,8 @@ durable-bases = [
 # class passed to one keeps its constructions when its fields become keyword-only.
 keyword-binders = [
     # A class encodes as its declared name; a record decodes through construct(**values).
-    "agent_comms.nominal.field_codec:FieldCodec.encode",
-    "agent_comms.nominal.field_codec:FieldCodec.decode",
+    "python_introspect.nominal.field_codec:FieldCodec.encode",
+    "python_introspect.nominal.field_codec:FieldCodec.decode",
     # Query filters are encoded by their declared columns into bound SQL parameters.
     "agent_comms.storage.typed_table:TypedTable.select",
 ]

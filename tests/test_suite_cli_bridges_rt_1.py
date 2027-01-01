@@ -1,29 +1,33 @@
 """Consolidated cli_bridges behavioral regression suite (14 modules, 51 tests)."""
 
-from dataclasses import replace
-from pathlib import Path
-import pytest
-from agent_comms.cli_bridges.shared import (
-    Binding,
-    BindingAddress,
-    Options,
-    Watch,
-)
-from agent_comms.cli_bridges.claude import ClaudeBridge, Connect
-from agent_comms.cli_bridges.session_watch import LiveWatch, WatchClaim
-from agent_comms.cli_bridges.shared import (
-    ChannelsFrom,
-    StoredBinding,
-)
-from agent_comms.errors import UnregisteredThreadError
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from agent_comms_hooks.watch import WatchRecord
+import asyncio
 import json
+import multiprocessing
+import os
+import select
+import socket
+import subprocess
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, closing, nullcontext, suppress
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import aiohttp
+import pytest
+from aiohttp import web
 from pydantic import ValidationError
-from agent_comms.cli_bridges.claude_protocol import CLAUDE_RECORD
-from agent_comms.cli_bridges.claude_session_state import ClaudeSession
-from agent_comms.cli_bridges.claude_protocol import ToolResult
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, RecordedTimestamp
+
+from agent_comms.cli_bridges import claude, hook_session
+from agent_comms.cli_bridges.antigravity import AntigravityBridge
+from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
+from agent_comms.cli_bridges.bridge_pause import SessionBridge
+from agent_comms.cli_bridges.claude import ClaudeBridge, Connect
+from agent_comms.cli_bridges.claude_protocol import CLAUDE_RECORD, ToolResult
 from agent_comms.cli_bridges.claude_session_state import (
     ClaudeSession,
     KnownTurn,
@@ -31,71 +35,32 @@ from agent_comms.cli_bridges.claude_session_state import (
     TimedRecord,
     ToolUse,
 )
-from agent_comms.cli_bridges.runtime_updates import FinishedItem
-from agent_comms.cli_bridges.tool_calls import ToolCall
-from agent_comms.execution.tool_results import NoToolDiff, ToolDiff
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.transport.native_tools import BashTool
-from transcript_record_fixture import transcript_record
-from agent_comms.cli_bridges.history import HarnessHistory, History
-from agent_comms.cli_bridges.shared import BridgeDeliveryStore, CliBridge
-from agent_comms.execution.agent_backend import HarnessSession
-import asyncio
-from contextlib import nullcontext
-from types import SimpleNamespace
-import aiohttp
+from agent_comms.cli_bridges.cli_protocol import WatchLine
+from agent_comms.cli_bridges.codex import CodexBridge, CodexOptions
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.cli_bridges.codex_protocol import (
+    BusClientId,
+    BusInput,
     Capabilities,
     ClientInfo,
     CodexDraining,
     CodexRefused,
     Initialize,
+    ItemsPage,
+    ItemStream,
     MessageInput,
+    RpcNotification,
     TextInput,
 )
-from agent_comms.cli_bridges.codex import CodexBridge, CodexOptions
-from agent_comms.cli_bridges.codex_protocol import BusClientId, ItemStream, RpcNotification
+from agent_comms.cli_bridges.codex_rollout import ROLLOUT_RECORD, RolloutState
 from agent_comms.cli_bridges.delivery_outcome import (
     AcceptedOutcome,
     DeliveredOutcome,
+    EmittedOutcome,
+    FilteredOutcome,
+    PersistedOutcome,
     UnconfirmedOutcome,
 )
-from agent_comms.cli_bridges.shared import IncomingFrame
-from agent_comms.cli_bridges.harness_delivery_states import MismatchedMonitor, ObservedBridgeInput
-from agent_comms.cli_bridges.runtime_updates import FailedTurn, FinishedTurn, ThreadOutput
-from agent_comms.cli_bridges.shared import Binding, StoredBinding, Watch
-from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
-from agent_comms.messaging.channel_targets import ThreadTarget
-from agent_comms.messaging.message_files import FileUpload
-from agent_comms.messaging.notification_evidence import AllOutcomes
-from agent_comms.messaging.notification_progress import HarnessConsumedProgress
-from agent_comms.registry.threads import ExternalThread
-from agent_comms.transcript.transcript_events import NoticeTranscript
-from conftest import installed_comms
-from test_coordinated_runtime import _root
-from contextlib import suppress
-from aiohttp import web
-from agent_comms.cli_bridges.cli_protocol import WatchLine
-from agent_comms.cli_bridges.wire_models import WireModel
-from agent_comms.cli_bridges.codex_protocol import BusClientId, BusInput, ItemsPage
-from agent_comms.cli_bridges.delivery_outcome import AcceptedOutcome, UnconfirmedOutcome
-from agent_comms.cli_bridges.runtime_updates import EarlierItems, ThreadOutput
-from agent_comms.comms import wire
-from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.execution.transcript_sources import EarlierThan, Through
-from agent_comms.nominal.field_codec import MessageId
-from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.transcript.external_transcript_rows import EarlierPage, ExternalItemRow
-from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
-from agent_comms.execution.turn_digests import UnjudgedEdits
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.storage.recorded_time import EventTime, RecordedEventTime
-from agent_comms.team.judge import Edit
-from agent_comms.cli_bridges.antigravity import AntigravityBridge
-from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
-from agent_comms.cli_bridges.claude import ClaudeBridge
-from agent_comms.cli_bridges.codex import CodexBridge
 from agent_comms.cli_bridges.goal_semantics import (
     AntigravityGoalHarness,
     ClaudeGoalHarness,
@@ -103,10 +68,81 @@ from agent_comms.cli_bridges.goal_semantics import (
     ExternalGoalHarness,
     InboxGoalHarness,
 )
-from agent_comms.comms import Comms
-from agent_comms.errors import RelationViolationError
+from agent_comms.cli_bridges.harness_delivery_states import (
+    MismatchedMonitor,
+    ObservedBridgeInput,
+    ObservedMonitor,
+    UnrecordedMonitor,
+)
+from agent_comms.cli_bridges.history import HarnessHistory, History
+from agent_comms.cli_bridges.hook_requests import SkillRequest
+from agent_comms.cli_bridges.monitor import (
+    AttachMonitor,
+    InspectSession,
+    SessionReady,
+    VerifySession,
+)
+from agent_comms.cli_bridges.runtime_updates import (
+    EarlierItems,
+    FailedTurn,
+    FinishedItem,
+    FinishedTurn,
+    ThreadOutput,
+)
+from agent_comms.cli_bridges.session_watch import (
+    LiveWatch,
+    SessionCommandError,
+    SessionConnectionClosed,
+    SessionRefusedError,
+    SessionRequestTimeout,
+    WatchClaim,
+)
+from agent_comms.cli_bridges.shared import (
+    Binding,
+    BindingAddress,
+    BridgeDeliveryStore,
+    BridgeLog,
+    ChannelsFrom,
+    CliBridge,
+    GivenBinding,
+    IncomingFrame,
+    Options,
+    Serve,
+    StoredBinding,
+    Watch,
+)
+from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
+from agent_comms.cli_bridges.wire_models import WireModel
+from agent_comms.comms import Comms, wire
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
+from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.acp_extension import GoalSnapshotReply, UpdateMetadata
-from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.agent_backend import HarnessSession
+from agent_comms.execution.input_attempt import ReservedInput
+from agent_comms.execution.input_disposition import InputDispositions
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.native_entries import NativeEntry
+from agent_comms.execution.process_platform import (
+    IdentityMismatchError,
+    ProcessIdentity,
+)
+from agent_comms.execution.root_runtime import RootRuntime
+from agent_comms.execution.tool_results import NoToolDiff, ToolDiff
+from agent_comms.execution.transcript_routes import TranscriptProjection
+from agent_comms.execution.transcript_sources import EarlierThan, Through
+from agent_comms.execution.turn_digests import UnjudgedEdits
+from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
+from agent_comms.installer.practice import PracticeCopy
+from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.channel_targets import ThreadTarget
+from agent_comms.messaging.message_files import FileUpload
+from agent_comms.messaging.notification_evidence import AllOutcomes
+from agent_comms.messaging.notification_progress import HarnessConsumedProgress, UnansweredResponse
+from agent_comms.messaging.routing import TurnRouting
+from agent_comms.nominal.field_codec import InputId, MessageId, TurnId
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     BlockedGoalAction,
@@ -118,6 +154,8 @@ from agent_comms.planning.goal_history import RecordedGoalHistory
 from agent_comms.planning.goal_presentation import RunnableExecution, RunningExecution
 from agent_comms.planning.goal_scope import AllGoals
 from agent_comms.planning.goals import GoalReply, NoGoal, ProblemGoalOrder
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.shell_effects import ShellInvocation
 from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.thread_presentation import (
     BusHeldThreadOwnerBinding,
@@ -125,6 +163,11 @@ from agent_comms.registry.thread_presentation import (
 )
 from agent_comms.registry.thread_status import ConnectedThreadStatus, StoppedThreadStatus
 from agent_comms.registry.threads import ExternalThread, ForkThread, NativeThread
+from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedTimeError
+from agent_comms.team.judge import Edit
+from agent_comms.transcript.external_transcript_rows import EarlierPage, ExternalItemRow
+from agent_comms.transcript.transcript_events import AssistantTranscript, NoticeTranscript
+from agent_comms.transport.native_tools import BashTool
 from agent_comms.transport.runtime_requests import (
     EditGoalRuntimeRequest,
     GoalHistoryRuntimeRequest,
@@ -132,82 +175,26 @@ from agent_comms.transport.runtime_requests import (
     SetGoalRuntimeRequest,
     UpdateGoalRuntimeRequest,
 )
-from agent_comms.transport.tool_caller import ToolCaller
-from agent_comms.transport.served_tools.ui_reads import ServedOwnerGoalRead
-from agent_comms.transport.tools.reads import OwnerGoalRead
 from agent_comms.transport.served_tools.served import ServedCommsOwnerRequestTool
+from agent_comms.transport.served_tools.ui_reads import ServedOwnerGoalRead
+from agent_comms.transport.tool_caller import ToolCaller
+from agent_comms.transport.tools.reads import OwnerGoalRead
 from agent_comms.ui_model.observation import ReadAnswered, ReadOwnerOperation
-from collections.abc import Callable
-from contextlib import closing
-from agent_comms.cli_bridges.delivery_outcome import (
-    AcceptedOutcome,
-    DeliveredOutcome,
-    EmittedOutcome,
-    FilteredOutcome,
-    PersistedOutcome,
-    UnconfirmedOutcome,
-)
-from agent_comms.cli_bridges.harness_delivery_states import ObservedMonitor, UnrecordedMonitor
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.database import CoordinationStore
-from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
-from agent_comms.execution.input_attempt import ReservedInput
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.installer.practice import PracticeCopy
-from agent_comms.messaging.bus import Bus
-from agent_comms.messaging.notification_progress import HarnessConsumedProgress, UnansweredResponse
-from agent_comms.nominal.field_codec import InputId, TurnId
-import multiprocessing
-import socket
-from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms_hooks import ClaudeHookProgram
+from agent_comms_hooks.queue_bypass import QueueBypassGuard
+from agent_comms_hooks.read_gate import ReadGateProgram
 from agent_comms_hooks.shell_commands import ConnectCommand
 from agent_comms_hooks.watch import (
+    HookAnswer,
     NoSessionBridge,
     SessionEndpoint,
+    SessionHookProgram,
     SwappingSession,
     WatchRecord,
 )
-from datetime import datetime
-from agent_comms.cli_bridges.monitor import AttachMonitor, InspectSession, SessionReady
-from agent_comms.cli_bridges.session_watch import (
-    SessionCommandError,
-    SessionConnectionClosed,
-    SessionRequestTimeout,
-    WatchClaim,
-)
-from agent_comms.cli_bridges.shared import Binding, BridgeLog, GivenBinding
-from agent_comms.cli_bridges.bridge_pause import SessionBridge
-import os
-import select
-import subprocess
-import time
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
-from agent_comms.cli_bridges import claude, hook_session
-from agent_comms.cli_bridges.hook_requests import SkillRequest
-from agent_comms.cli_bridges.monitor import InspectSession, VerifySession
-from agent_comms.cli_bridges.session_watch import LiveWatch, SessionRefusedError, WatchClaim
-from agent_comms.cli_bridges.shared import Binding, Serve
-from agent_comms.execution.process_platform import (
-    IdentityMismatchError,
-    ProcessIdentity,
-)
-from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.root_runtime import RootRuntime
-from agent_comms_hooks.queue_bypass import QueueBypassGuard
-from agent_comms_hooks.read_gate import ReadGateProgram
-from agent_comms_hooks.watch import HookAnswer, SessionHookProgram, SwappingSession, WatchRecord
-from agent_comms.cli_bridges.claude_session_state import TimedRecord
-from agent_comms.cli_bridges.codex_rollout import ROLLOUT_RECORD, RolloutState
-from agent_comms.execution.native_entries import NativeEntry
-from agent_comms.execution.transcript_routes import TranscriptProjection
-from agent_comms.messaging.routing import TurnRouting
-from agent_comms.nominal.field_codec import MalformedRecord, RecordedTimestamp
-from agent_comms.projects.shell_effects import ShellInvocation
-from agent_comms.storage.recorded_time import UnrecordedTimeError
-from agent_comms.transcript.transcript_events import AssistantTranscript
-
+from conftest import installed_comms
+from test_coordinated_runtime import _root
+from transcript_record_fixture import transcript_record
 
 # --- test_bridge_binding_identity.py ---
 
@@ -219,7 +206,9 @@ from agent_comms.transcript.transcript_events import AssistantTranscript
 async def test_enrol_register_rename_and_rebind_preserve_reader(
     comms, tmp_path, durable_home, operation, tags, monkeypatch,
 ):
-    import os as _os, json as _json
+    import json as _json
+    import os as _os
+
     from agent_comms.cli_bridges import claude as _claude_mod
     monkeypatch.setenv('CLAUDE_CODE_SESSION_ID', 'session')
     monkeypatch.setenv('CLAUDE_PID', str(_os.getpid()))

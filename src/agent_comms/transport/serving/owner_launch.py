@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.owner_lifecycle import wait_store_lock
 from agent_comms.execution.process_identity import ProportionalMemory
 from agent_comms.execution.process_platform import ProcessIdentity, ResidentMemory
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.registry_store import RegistryReadCounts
 from agent_comms.registry.thread_identity import OwnerIdentity
@@ -39,6 +41,7 @@ from agent_comms.transport.runtime_server import (
     SocketClient,
 )
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
+
 
 @dataclass(frozen=True)
 class OwnerAttachedReply(DeclaredReply):

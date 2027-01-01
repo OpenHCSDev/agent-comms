@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.cli_bridges.antigravity_transcript import (
     AntigravityJsonLines,
@@ -34,8 +36,6 @@ from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (

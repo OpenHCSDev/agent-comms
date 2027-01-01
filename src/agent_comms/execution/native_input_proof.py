@@ -15,27 +15,27 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import JsonValue
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    PathText,
+    Sha256Text,
+    WireName,
+)
 
-from agent_comms.storage.typed_table import ImmutableGuardedWithoutRowid
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
 from agent_comms.execution.turn_item import FreshNativeId
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    MalformedRecord,
-    PathText,
-    Sha256Text,
-    WireName,
-)
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.storage.locked_store import DurableFile, PatternFile, SQLiteFile
 from agent_comms.storage.private_path import PrivateFileRole
 from agent_comms.storage.typed_table import (
     Column,
     DurableTables,
+    ImmutableGuardedWithoutRowid,
     Index,
     IntegerStorage,
     SelfSchemaReconciledFile,

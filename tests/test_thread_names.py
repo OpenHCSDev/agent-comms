@@ -1,18 +1,27 @@
 """One registry answer turns wanted text into a free thread name."""
+import os
+from pathlib import Path
+
+import pytest
+from python_introspect.nominal.field_codec import FieldCodec
+
 import agent_comms.transport.runtime_requests as runtime
+from agent_comms.comms import wire
+from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.context_prior import ContextStoreIdentity
 from agent_comms.execution.context_store import BeforeContextManifest, ContextManifestCursor
-from agent_comms.messaging.display_order import ThreadSort
-from agent_comms.ui_model.retired_views import RetiredViews
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.channels import Channel
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.messaging.historical_wire import (
     AllHistoricalSenders,
     HistoricalSenders,
     NamedHistoricalSender,
 )
-from agent_comms.nominal.field_codec import ContextStoreId, FieldCodec, ThreadLookup
+from agent_comms.nominal.field_codec import ContextStoreId, ThreadLookup
 from agent_comms.presentation import WireRevision
+from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import (
     FoundProjectThread,
     NoProjectThread,
@@ -21,6 +30,9 @@ from agent_comms.registry.registry_document import (
     RegistrySnapshot,
 )
 from agent_comms.registry.relationships import ChildrenRelationshipGroup, CommsRelationshipSnapshot
+from agent_comms.registry.thread_results import ThreadTitleResult
+from agent_comms.registry.threads import NativeThread
+from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.sidebar import (
     ClearQueueQueueAction,
     CommsChannelTool,
@@ -41,19 +53,8 @@ from agent_comms.transport.tools.sidebar import (
     RelationshipOrdered,
     SendNowQueueAction,
 )
+from agent_comms.ui_model.retired_views import RetiredViews
 from conftest import ui_core_read
-import os
-from pathlib import Path
-
-import pytest
-
-from agent_comms.comms import wire
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_results import ThreadTitleResult
-from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.tool_caller import ThreadCaller
 
 
 def _declare(comms, name, worktree):

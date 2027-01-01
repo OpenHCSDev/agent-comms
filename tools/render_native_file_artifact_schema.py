@@ -3,12 +3,13 @@ import json
 import sys
 from pathlib import Path
 
+from python_introspect.nominal.field_codec import FieldCodec
+
 from agent_comms.execution.pi_payloads import (
     FileMutationToolDetails,
     NativeToolDetails,
     Utf8FileWriteArtifact,
 )
-from agent_comms.nominal.field_codec import FieldCodec
 
 
 def main():

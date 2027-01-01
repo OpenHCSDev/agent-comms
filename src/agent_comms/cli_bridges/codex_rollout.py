@@ -5,19 +5,14 @@ decoders produce the same transcript updates.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
-from typing import BinaryIO
-
-from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
-from agent_comms.cli_bridges.history import CodexHistory, JsonLinesFile, OfflineHistory
-from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, UnpublishedRuntimeUpdate
-from agent_comms.nominal.text_digest import TextDigest
 import json
+from collections.abc import Iterator
 from dataclasses import (
+    dataclass,
     field,
 )
-from typing import Annotated
+from typing import Annotated, BinaryIO
+
 from pydantic import (
     BeforeValidator,
     Field,
@@ -26,6 +21,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from python_introspect.nominal.text_digest import TextDigest
+
 from agent_comms.cli_bridges.cli_protocol import (
     BeginsHistory,
     Declared,
@@ -35,18 +32,29 @@ from agent_comms.cli_bridges.cli_protocol import (
     TimestampedWire,
     WireHeader,
 )
-from agent_comms.cli_bridges.codex_provenance import RolloutInstructionReader
-from agent_comms.nominal.field_codec import ToolCallId
-from agent_comms.cli_bridges.runtime_updates import HiddenItem
-from agent_comms.cli_bridges.runtime_updates import HistoryNotice
-from agent_comms.cli_bridges.runtime_updates import SessionFacts
-from agent_comms.cli_bridges.runtime_updates import Summarized
-from agent_comms.transport.tool_declaration import ToolDeclaration
-from agent_comms.transcript.transcript_events import AssistantTranscript
-from agent_comms.transcript.transcript_events import ToolEndTranscript
-from agent_comms.transcript.transcript_events import ToolStartTranscript
-from agent_comms.transcript.transcript_events import UserTranscript
+from agent_comms.cli_bridges.codex_provenance import (
+    CodexRolloutProvenance,
+    RolloutInstructionReader,
+)
+from agent_comms.cli_bridges.history import CodexHistory, JsonLinesFile, OfflineHistory
+from agent_comms.cli_bridges.runtime_updates import (
+    HiddenItem,
+    HistoryNotice,
+    RuntimeUpdate,
+    SessionFacts,
+    Summarized,
+    UnpublishedRuntimeUpdate,
+)
 from agent_comms.cli_bridges.wire_models import WireModel
+from agent_comms.nominal.field_codec import ToolCallId
+from agent_comms.transcript.transcript_events import (
+    AssistantTranscript,
+    ToolEndTranscript,
+    ToolStartTranscript,
+    UserTranscript,
+)
+from agent_comms.transport.tool_declaration import ToolDeclaration
+
 
 @dataclass
 class RolloutState:
