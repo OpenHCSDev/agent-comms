@@ -1201,7 +1201,7 @@ class Message(
         """Project the public envelope from its declared stored fields, not domain objects."""
         tables = cls.tables()
         stored = {name: table for table in tables for name in table.column_projection()}
-        pieces = [stored[plan.name].wire_record(db, plan)
+        pieces = [stored[plan.name].stored_wire_record(db, plan)
                   for plan in FieldCodec.recorded_field_plans(cls)]
         identity_key = cls.message_id.wire_name
         pieces.append("json_object('" + identity_key + "', " + identity.qualified("message_id") + ")")

@@ -8,8 +8,6 @@ from python_introspect.nominal.field_codec import (
     FieldCodec,
     Id128,
     MalformedRecord,
-    NominalSpelling,
-    NominalText,
 )
 
 from agent_comms.cli_bridges.tool_calls import CliToolArguments
@@ -580,9 +578,13 @@ class NominalIdTypePhase(Id128NominalPhase):
 
     evidence = AllEvidence(
         (
+            PatternPresent(
+                r"from python_introspect\.nominal\.field_codec import",
+                ("src/agent_comms/nominal/field_codec.py",),
+            ),
             *(ClassDeclared(kind.__name__, ("src/agent_comms/nominal/field_codec.py",))
               for kind in (
-                  NominalText, NominalSpelling, Id128, MessageId, *Id128.__subclasses__(),
+                  MessageId, *Id128.__subclasses__(),
               )),
             PatternAbsent(
                 r"def mint\(cls(, text: str)?\) -> str:", ("src/agent_comms/nominal/field_codec.py",)
@@ -883,7 +885,6 @@ class OwnedDispatchPhase(RemainingSlopPhase):
                 r"""separators\s*=\s*\(\s*["'],["']\s*,\s*["']:["']\s*\)""",
                 _SRC_WITHOUT_FIELD_CODEC,
             ),
-            FunctionDeclared("compact", ("src/agent_comms/nominal/field_codec.py",)),
         )
     )
 

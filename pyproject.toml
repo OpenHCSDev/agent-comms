@@ -127,7 +127,6 @@ path = "src/agent_comms/__init__.py"
 [tool.uv.sources]
 # Our own siblings follow their main branch: `branch`, not a `@main` URL, which uv records as a
 # revision pin that no refresh moves (2026-12-09: NRA stayed at cc3af64b while main moved on).
-arraybridge = { git = "https://github.com/OpenHCSDev/arraybridge", branch = "main" }
 live-surfaces = { git = "https://github.com/OpenHCSDev/live-surfaces", branch = "main" }
 metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
 nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor", branch = "main" }
@@ -139,7 +138,6 @@ zmqruntime = { git = "https://github.com/OpenHCSDev/ZMQRuntime", branch = "main"
 
 [tool.uv]
 override-dependencies = [
-    "arraybridge",
     "pycodify",
 ]
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true } }]

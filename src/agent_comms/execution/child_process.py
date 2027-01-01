@@ -828,8 +828,12 @@ class WorkerStart(ABC):
         """Whatever the member needs done before a UI takes the terminal; nothing by default."""
 
     @abstractmethod
-    def workers(self, max_workers: int, initializer: Callable[..., object] = _noop_worker_initializer,
-                initargs: tuple[object, ...] = ()) -> HelperWorkers:
+    def workers(
+        self,
+        max_workers: int,
+        initializer: Callable[..., object] = _noop_worker_initializer,
+        initargs: tuple[object, ...] = (),
+    ) -> HelperWorkers:
         """Workers that each run ``initializer`` once, then the calls submitted to them."""
 
 
@@ -866,8 +870,12 @@ class HelperStart(WorkerStart):
     def retire(self) -> None:
         """Release any process-wide helper infrastructure started by ``prepare``."""
 
-    def workers(self, max_workers: int, initializer: Callable[..., object] = _noop_worker_initializer,
-                initargs: tuple[object, ...] = ()) -> HelperWorkers:
+    def workers(
+        self,
+        max_workers: int,
+        initializer: Callable[..., object] = _noop_worker_initializer,
+        initargs: tuple[object, ...] = (),
+    ) -> HelperWorkers:
         init_hook: WorkerInitializer = BoundWorkerInitializer(fn=initializer, args=initargs)
         method = self.context()._name
         return SpawnedWorkers(max_workers=max_workers, start_method=method, initializer=init_hook)
@@ -891,8 +899,12 @@ class ForkedStart(WorkerStart):
         its workers hold the modules loaded by then."""
         ForkedTemplate.current()
 
-    def workers(self, max_workers: int, initializer: Callable[..., object] = _noop_worker_initializer,
-                initargs: tuple[object, ...] = ()) -> HelperWorkers:
+    def workers(
+        self,
+        max_workers: int,
+        initializer: Callable[..., object] = _noop_worker_initializer,
+        initargs: tuple[object, ...] = (),
+    ) -> HelperWorkers:
         init_hook: WorkerInitializer = BoundWorkerInitializer(fn=initializer, args=initargs)
         return ForkedWorkers(max_workers, initializer=init_hook)
 

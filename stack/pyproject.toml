@@ -26,7 +26,6 @@ override-dependencies = [
     # whole requirement, so plain "agent-comms" here silently strips [dev] from the
     # dependency above and the test interpreter locks its tools without installing them.
     "agent-comms[dev]",
-    "arraybridge",
     "formbridge",
     "live-surfaces",
     "metaclass-registry",
@@ -43,7 +42,6 @@ override-dependencies = [
 
 [tool.uv.sources]
 agent-comms = { path = "..", editable = true }
-arraybridge = { git = "https://github.com/OpenHCSDev/arraybridge", branch = "main" }
 formbridge = { git = "https://github.com/OpenHCSDev/formbridge", branch = "main" }
 live-surfaces = { git = "https://github.com/OpenHCSDev/live-surfaces", branch = "main" }
 metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }

@@ -15,17 +15,15 @@ from abc import abstractmethod
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import ClassVar, get_args, get_origin
 
 from metaclass_registry.declared_family import DeclaredFamily
 from python_introspect.nominal.field_codec import FieldCodec
 
 from agent_comms.planning.phase_evidence_ast import (
-    Census,
     Declaration,
     ErasedBody,
-    MainModule,
     NamedFunctions,
     QualifiedName,
     classes_of,

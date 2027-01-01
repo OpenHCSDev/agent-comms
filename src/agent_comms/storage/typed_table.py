@@ -2734,7 +2734,7 @@ class TypedTable(
                           table_source)
 
     @classmethod
-    def wire_record(cls, db: sqlite3.Connection, plan: FieldPlan) -> str:
+    def stored_wire_record(cls, db: sqlite3.Connection, plan: FieldPlan) -> str:
         """Project one declared field's stored value into its public wire record."""
         item, = cls._fields_named((plan.name,))
         return item.wire_record(db, plan, cls.declared_name)
